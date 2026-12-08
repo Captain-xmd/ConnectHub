@@ -64,3 +64,8 @@
 /* ---------- unread badges ---------- */
 .nav-link .badge{margin-left:auto}
 .dm-chat .dm-unread{margin-left:auto;flex-shrink:0}
+
+/* ---------- developer credit ---------- */
+.dev-credit{margin-top:8px;font-size:12px;color:var(--muted);text-align:center}
+.dev-credit strong{color:#00ff9c;letter-spacing:.5px}
+.auth-card .dev-credit{margin-top:6px}
