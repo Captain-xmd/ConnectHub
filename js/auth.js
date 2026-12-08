@@ -6,6 +6,13 @@
   const say = (t, ok) => { msg.textContent = t; msg.className = "auth-msg" + (ok ? " ok" : ""); };
   if (!cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) return say("Add your Supabase keys to js/config.js first.");
   const db = supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+  // Coming back from Google with an error (cancelled, provider off, ...)? Show it.
+  const back = new URLSearchParams(location.search + "&" + location.hash.replace(/^#/, ""));
+  if (back.get("error") || back.get("error_description")) {
+    const code = back.get("error") || "", why = back.get("error_description") || "";
+    say(code === "access_denied" ? "Google sign-in was cancelled." : why.replace(/\+/g, " ") || "Google sign-in failed. Please try again.");
+    history.replaceState(null, "", location.pathname);
+  }
   if ((await db.auth.getSession()).data.session) return location.replace("index.html");
 
   let signup = false;
@@ -31,6 +38,17 @@
     // Same message whether or not the account exists, so nobody can probe for registered emails.
     say("If that email has an account, a reset link is on its way. Check your inbox and spam folder.", true);
   });
+
+  // Sign in / sign up with Google (same button: a new Google account gets a ConnectHub profile automatically)
+  $("googleBtn").addEventListener("click", async () => {
+    const btn = $("googleBtn"); btn.disabled = true; say("");
+    const { error } = await db.auth.signInWithOAuth({ provider: "google", options: { redirectTo: new URL("login.html", location.href).href } });
+    if (error) {
+      btn.disabled = false;
+      say(/provider|not enabled|unsupported/i.test(error.message) ? "Google sign-in is not turned on yet. The admin must enable it in Supabase." : error.message);
+    }
+  });
+  addEventListener("pageshow", (e) => { if (e.persisted) $("googleBtn").disabled = false; });   // user pressed Back from Google
 
   $("tabLogin").onclick = () => setMode(false);
   $("tabSignup").onclick = () => setMode(true);

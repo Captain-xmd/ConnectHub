@@ -34,3 +34,9 @@ Run `supabase/schema_v7.sql` once (after v6). In Messages, hover your own messag
 
 ## Single-tab session
 ConnectHub runs in one tab or window at a time (browser tab or installed app). Opening it somewhere new locks the older one behind a "use here" screen. No database changes needed.
+
+## Google sign-in
+1. Google Cloud Console -> APIs & Services -> Credentials -> Create OAuth client ID (Web application). Add Authorized redirect URI `https://YOUR-PROJECT-REF.supabase.co/auth/v1/callback` and your site as an Authorized JavaScript origin.
+2. Supabase -> Authentication -> Providers -> Google: enable it and paste the Client ID and Client Secret.
+3. Supabase -> Authentication -> URL Configuration: add `https://YOUR-SITE/login` and `/login.html` (plus `http://localhost:5500/login.html` for local testing) to Redirect URLs.
+New Google users get a profile through the existing sign-up trigger (username from the email name, full name from Google). No SQL changes needed.
