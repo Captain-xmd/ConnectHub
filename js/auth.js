@@ -16,8 +16,22 @@
     $("tabSignup").classList.toggle("selected", s);
     $("authSubmit").textContent = s ? "> create_account" : "> authenticate";
     $("password").autocomplete = s ? "new-password" : "current-password";
+    $("agreeRow").classList.toggle("hidden", !s);
+    $("forgotRow").classList.toggle("hidden", s);
     say("");
   };
+  // Forgot password: emails a reset link that opens reset.html
+  $("forgotLink").addEventListener("click", async () => {
+    const email = $("email").value.trim();
+    if (!/^\S+@\S+\.\S+$/.test(email)) return say("Type your email above first, then press Forgot password.");
+    const btn = $("forgotLink"); btn.disabled = true; say("");
+    const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo: new URL("reset.html", location.href).href });
+    btn.disabled = false;
+    if (error) return say(/rate limit/i.test(error.message) ? "Too many emails sent. Wait a while and try again." : error.message);
+    // Same message whether or not the account exists, so nobody can probe for registered emails.
+    say("If that email has an account, a reset link is on its way. Check your inbox and spam folder.", true);
+  });
+
   $("tabLogin").onclick = () => setMode(false);
   $("tabSignup").onclick = () => setMode(true);
 
@@ -31,6 +45,7 @@
     if (signup) {
       const username = $("username").value.trim().toLowerCase();
       if (!/^[a-z0-9_]{3,20}$/.test(username)) { btn.disabled = false; return say("Username: 3-20 letters, numbers or _."); }
+      if (!$("agree").checked) { btn.disabled = false; return say("Please agree to the Terms and Privacy Policy to create an account."); }
       res = await db.auth.signUp({ email, password, options: {
         emailRedirectTo: new URL("./", location.href).href,
         data: { username, full_name: $("fullName").value.trim() } } });

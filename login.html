@@ -5,13 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sign in | ConnectHub</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <meta name="theme-color" content="#05080a">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/upgrade.css">
   <link rel="stylesheet" href="css/hacker.css">
+  <link rel="stylesheet" href="css/features.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" defer></script>
   <script src="js/config.js" defer></script>
   <script src="js/auth.js" defer></script>
   <script src="js/fx.js" defer></script>
+  <script src="js/pwa.js" defer></script>
 </head>
 <body class="auth-page">
   <canvas id="rain" aria-hidden="true"></canvas>
@@ -34,9 +39,13 @@
         </div>
         <label>&gt; email<input id="email" type="email" autocomplete="email" placeholder="you@example.com"></label>
         <label>&gt; password<input id="password" type="password" autocomplete="current-password" placeholder="At least 8 characters"></label>
+        <label id="agreeRow" class="agree hidden"><input id="agree" type="checkbox"><span>I am at least 13 and I agree to the <a href="terms.html" target="_blank" rel="noopener">Terms</a> and <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>
         <p id="authMsg" class="auth-msg" role="alert"></p>
         <button id="authSubmit" class="primary-button wide" type="submit">&gt; authenticate</button>
       </form>
+      <p id="forgotRow" class="auth-extra"><button type="button" id="forgotLink" class="auth-link-btn" style="background:none;border:0;padding:0;color:#00ff9c;text-decoration:underline;cursor:pointer;font:inherit">Forgot password?</button></p>
+      <button type="button" class="follow-button install-link hidden" data-install>⬇ Install ConnectHub app</button>
+      <p class="auth-extra"><a href="terms.html">Terms</a> &middot; <a href="privacy.html">Privacy</a></p>
     </section>
   </main>
 </body>

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#05080a">
+  <title>Reset password | ConnectHub</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/upgrade.css">
+  <link rel="stylesheet" href="css/hacker.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" defer></script>
+  <script src="js/config.js" defer></script>
+  <script src="js/reset.js" defer></script>
+  <script src="js/pwa.js" defer></script>
+</head>
+<body class="auth-page">
+  <main class="doc-page reset-page">
+    <section class="auth-card card">
+      <a class="brand" href="login.html"><span class="brand-icon">C</span>ConnectHub</a>
+      <h1 class="reset-title">&gt; reset_password</h1>
+      <p id="resetIntro" class="muted">Checking your reset link...</p>
+      <form id="resetForm" class="hidden" novalidate>
+        <label>&gt; new_password<input id="newPass" type="password" autocomplete="new-password" placeholder="At least 8 characters"></label>
+        <label>&gt; confirm_password<input id="newPass2" type="password" autocomplete="new-password" placeholder="Type it again"></label>
+        <p id="resetMsg" class="auth-msg" role="alert"></p>
+        <button id="resetSubmit" class="primary-button wide" type="submit">&gt; set_new_password</button>
+      </form>
+      <p id="resetFail" class="auth-msg hidden" role="alert"></p>
+      <p class="reset-links"><a href="login.html">&larr; Back to sign in</a></p>
+    </section>
+  </main>
+</body>
+</html>

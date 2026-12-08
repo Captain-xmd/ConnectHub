@@ -1,0 +1,66 @@
+/* ConnectHub feature styles: reset/terms/privacy pages, syntax colours, hashtags, report & block, badges, install. */
+
+/* ---------- document pages (terms, privacy, reset, offline) ---------- */
+.doc-page{max-width:760px;margin:0 auto;padding:30px 5% 60px}
+.doc-card{padding:28px 30px;line-height:1.65}
+.doc-card h1{margin:6px 0 4px;font-size:28px;color:#00ff9c}
+.doc-card h2{margin:26px 0 8px;font-size:18px;color:#00ff9c}
+.doc-card p{margin:10px 0}
+.doc-card ul{margin:10px 0 10px 22px}
+.doc-card li{margin:4px 0}
+.doc-card a,.doc-foot a,.reset-links a,.auth-extra a{color:#00ff9c}
+.doc-foot{text-align:center;margin-top:22px}
+.doc-back{text-decoration:none;display:inline-block}
+.reset-page{max-width:460px;padding-top:8vh}
+.reset-title{margin:14px 0 6px;font-size:22px;color:#00ff9c}
+.reset-links{margin-top:18px;font-size:14px}
+.reset-page .brand{margin-bottom:6px}
+
+/* ---------- login extras ---------- */
+.auth-extra{font-size:13px;margin:10px 0 0;text-align:center;color:var(--muted)}
+.auth-extra a{background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;font-size:inherit}
+.auth-card .agree{display:flex;align-items:flex-start;gap:8px;font-weight:400;font-size:13px;margin-bottom:12px}
+.auth-card .agree input{display:inline-block;width:auto;margin:3px 0 0;flex-shrink:0}
+.auth-card .agree a{color:#00ff9c}
+.install-link{display:block;width:100%;margin-top:12px}
+
+/* ---------- syntax highlighting (matches the green terminal theme) ---------- */
+.code-block pre code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.tok-c{color:#5f8f73;font-style:italic}
+.tok-s{color:#f9e27d}
+.tok-k{color:#ff79c6;font-weight:600}
+.tok-l{color:#bd93f9}
+.tok-n{color:#ffb86c}
+.tok-f{color:#50fa7b}
+.tok-t{color:#8be9fd}
+.tok-o{color:#9fb8ad}
+.tok-m{color:#ff9d6e}
+.tok-v{color:#8be9fd}
+.tok-a{color:#80d8ff}
+
+/* ---------- hashtags & trending ---------- */
+.hashtag{background:none;border:0;padding:0;color:#00ff9c;cursor:pointer;font:inherit;text-decoration:none}
+.hashtag:hover{text-decoration:underline}
+.trend[role="button"]{cursor:pointer;outline:0}
+.trend[role="button"]:hover strong,.trend[role="button"]:focus-visible strong{text-decoration:underline}
+
+/* ---------- report & block ---------- */
+.more-button.small{font-size:12px;padding:2px 6px;margin-left:4px;white-space:nowrap}
+.more-button.small:hover{color:#ff2e63}
+.post-header .more-button:first-of-type{margin-left:auto}
+.mini-link{background:none;border:0;color:var(--muted);font-size:11px;cursor:pointer;margin-left:6px;text-decoration:underline}
+.mini-link:hover{color:#ff2e63}
+.dm-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dm-head-actions{display:inline-flex;gap:6px}
+.dm-head-actions.hidden{display:none}
+.report-box{width:min(420px,100%);text-align:left}
+.report-box label{display:block;font-size:14px;color:#8fd9ad;margin-top:10px}
+.report-box select{display:block;width:100%;margin-top:6px;padding:10px;background:#060b0f;color:var(--text);border:1px solid var(--border);border-radius:8px}
+.report-box textarea{width:100%;margin-top:6px;padding:10px;border:1px solid var(--border);border-radius:8px}
+.report-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.set-h{font-size:15px;color:#00ff9c;margin:2px 0}
+#blockedList .suggestion{padding:6px 0}
+
+/* ---------- unread badges ---------- */
+.nav-link .badge{margin-left:auto}
+.dm-chat .dm-unread{margin-left:auto;flex-shrink:0}
