@@ -4,23 +4,23 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sign in | ConnectHub</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/upgrade.css">
   <link rel="stylesheet" href="css/hacker.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" defer></script>
   <script src="js/config.js" defer></script>
   <script src="js/auth.js" defer></script>
+  <script src="js/fx.js" defer></script>
 </head>
 <body class="auth-page">
+  <canvas id="rain" aria-hidden="true"></canvas>
   <main class="auth-shell">
     <section class="auth-hero">
       <a class="brand light" href="index.html"><span class="brand-icon">C</span>ConnectHub</a>
-      <div class="terminal">
-        <p class="t1">root@connecthub:~$ ./join --developers</p>
-        <p class="t2">[ok] loading community ........ done</p>
-        <p class="t3">[ok] share code, ship projects</p>
-        <p class="t4">authenticate to continue<span class="cursor">_</span></p>
-      </div>
+      <h1 class="glitch" data-text="ACCESS TERMINAL">ACCESS TERMINAL</h1>
+      <div class="status"><span>● SECURE CHANNEL</span><span>● ENCRYPTED SESSION</span><span>● NODE ONLINE</span></div>
+      <div class="terminal" id="term" aria-hidden="true"></div>
       </section>
     <section class="auth-card card">
       <div class="auth-tabs">
@@ -29,13 +29,13 @@
       </div>
       <form id="authForm" novalidate>
         <div id="signupFields" class="hidden">
-          <label>Full name<input id="fullName" autocomplete="name" placeholder="Your name"></label>
-          <label>Username<input id="username" autocomplete="username" placeholder="e.g. captain_k" maxlength="20"></label>
+          <label>&gt; full_name<input id="fullName" autocomplete="name" placeholder="Your name"></label>
+          <label>&gt; username<input id="username" autocomplete="username" placeholder="e.g. captain_k" maxlength="20"></label>
         </div>
-        <label>Email<input id="email" type="email" autocomplete="email" placeholder="you@example.com"></label>
-        <label>Password<input id="password" type="password" autocomplete="current-password" placeholder="At least 8 characters"></label>
+        <label>&gt; email<input id="email" type="email" autocomplete="email" placeholder="you@example.com"></label>
+        <label>&gt; password<input id="password" type="password" autocomplete="current-password" placeholder="At least 8 characters"></label>
         <p id="authMsg" class="auth-msg" role="alert"></p>
-        <button id="authSubmit" class="primary-button wide" type="submit">Sign in</button>
+        <button id="authSubmit" class="primary-button wide" type="submit">&gt; authenticate</button>
       </form>
     </section>
   </main>

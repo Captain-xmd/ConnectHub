@@ -32,3 +32,14 @@ input:focus,textarea:focus,.auth-card input:focus{border-color:#00ff9c!important
 @keyframes type{to{opacity:1}}
 .auth-tabs{background:#060b0f}.auth-tabs button.selected{background:#0a2a1d;color:#00ff9c;box-shadow:none}
 .auth-card label{color:#8fd9ad}
+/* login extras */
+#rain{position:fixed;inset:0;width:100%;height:100%;z-index:-1;opacity:.28}
+.auth-hero h1.glitch{position:relative;margin:auto 0 8px;font-size:clamp(28px,4vw,44px);letter-spacing:2px;color:#e6fff0}
+.glitch::before,.glitch::after{content:attr(data-text);position:absolute;left:0;top:0;width:100%;overflow:hidden}
+.glitch::before{color:#00ff9c;transform:translate(-2px,0);clip-path:inset(0 0 60% 0);animation:glitch 2.6s infinite steps(1)}
+.glitch::after{color:#ff2e63;transform:translate(2px,0);clip-path:inset(60% 0 0 0);animation:glitch 2.1s infinite steps(1) reverse}
+@keyframes glitch{0%,88%,100%{transform:translate(0)}90%{transform:translate(-3px,1px)}94%{transform:translate(3px,-1px)}97%{transform:translate(-2px,0)}}
+.status{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:11px;color:#00ff9c;margin-bottom:16px}
+.terminal p{opacity:1!important;animation:none!important;margin:0;min-height:1.9em}
+.auth-msg.ok{color:#00ff9c;font-weight:700}
+@media(prefers-reduced-motion:reduce){.glitch::before,.glitch::after{animation:none}.cursor{animation:none}}

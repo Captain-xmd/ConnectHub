@@ -14,7 +14,7 @@
     $("signupFields").classList.toggle("hidden", !s);
     $("tabLogin").classList.toggle("selected", !s);
     $("tabSignup").classList.toggle("selected", s);
-    $("authSubmit").textContent = s ? "Create account" : "Sign in";
+    $("authSubmit").textContent = s ? "> create_account" : "> authenticate";
     $("password").autocomplete = s ? "new-password" : "current-password";
     say("");
   };
@@ -44,6 +44,7 @@
       return say(m.includes("invalid login") ? "Wrong email or password."
         : m.includes("already") ? "That email already has an account." : res.error.message);
     }
-    location.href = "index.html";
+    say("> ACCESS GRANTED", true);
+    setTimeout(() => (location.href = "index.html"), 700);
   });
 })();
