@@ -70,6 +70,7 @@
 <a href="#" class="nav-link" data-view="messages">✉ <span>Messages</span><b id="msgBadge" class="badge hidden"></b></a>
 <a href="#" class="nav-link" data-view="profile">♙ <span>My Profile</span></a>
 <a href="#" class="nav-link" data-view="settings">⚙ <span>Settings</span></a>
+<a href="admin.html" id="adminLink" class="nav-link hidden">🛡 <span>Admin</span></a>
 <a href="#" class="nav-link hidden" data-install>⬇ <span>Install app</span></a>
 <a href="#" id="logoutLink" class="nav-link">⎋ <span>Log out</span></a>
 </nav>
@@ -148,6 +149,13 @@
 <section id="view-profile" class="view hidden">
 <div class="page-heading"><div><h1>&gt; my_profile</h1><p>This is how others see you.</p></div></div>
 <div id="profileBox" class="card profile-box"></div>
+</section>
+
+<section id="view-user" class="view hidden">
+<div class="page-heading"><div><h1>&gt; user_profile</h1><p><button id="userBack" class="follow-button" type="button">&larr; Back</button></p></div></div>
+<div id="userBox" class="card profile-box"></div>
+<h3 class="set-h user-posts-h">&gt; posts</h3>
+<section id="userPosts" class="posts-container" aria-live="polite"></section>
 </section>
 
 <section id="view-settings" class="view hidden">

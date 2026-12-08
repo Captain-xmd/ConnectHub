@@ -19,3 +19,12 @@ Run `supabase/schema_v5.sql` once in the Supabase SQL Editor (after v4). It adds
 - **Hashtags and trending**: `#tags` in posts are clickable and filter the feed; "Trending topics" shows real counts for the last 7 days.
 - **Syntax highlighting**: fenced code blocks (```js, ```py, ```sql ...) are coloured by `js/highlight.js`.
 - **PWA**: `manifest.webmanifest`, `sw.js` (offline shell) and `js/pwa.js` ("Install app" buttons). Bump `VERSION` in `sw.js` when you ship changes.
+
+## Feature pack (v6): profiles, mentions, admin
+Run `supabase/schema_v6.sql` once in the SQL Editor (after v5).
+
+- **Public profile pages**: click any name (posts, comments, Who to follow, Explore, @mentions) to open that person's profile with follow, message, report and block. Shareable as `index.html#@username`.
+- **@mentions**: `@username` in a post or comment becomes a link and sends that person a notification (created by a database trigger, so it can't be faked). Code blocks are ignored and blocked users are skipped.
+- **Admin dashboard** (`admin.html`): review reports, dismiss/mark reviewed, delete reported posts or comments, ban and unban users. To make yourself an admin, run this once (replace the username):
+  `insert into public.admins (user_id) select id from public.profiles where username = 'YOUR_USERNAME';`
+  Banned accounts can still read but cannot post, comment, message or add statuses. The "Admin" link only appears for admins, and every action is re-checked on the server.

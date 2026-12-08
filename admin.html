@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#05080a">
+  <meta name="robots" content="noindex">
+  <title>Admin | ConnectHub</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/upgrade.css">
+  <link rel="stylesheet" href="css/hacker.css">
+  <link rel="stylesheet" href="css/features.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" defer></script>
+  <script src="js/config.js" defer></script>
+  <script src="js/admin.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html"><span class="brand-icon">C</span>ConnectHub<span class="cursor">_</span></a>
+    <div class="top-actions"><a class="follow-button doc-back" href="index.html">&larr; Back to app</a></div>
+  </header>
+  <main class="doc-page admin-page">
+    <p class="w-small">&gt; sudo admin</p>
+    <h1 class="admin-title">Admin dashboard</h1>
+    <p id="adminMsg" class="muted">Checking access...</p>
+    <div id="adminApp" class="hidden">
+      <div id="adminStats" class="admin-stats"></div>
+      <div class="feed-filters admin-tabs" id="adminTabs">
+        <button class="filter-button selected" data-tab="open" type="button">Open reports</button>
+        <button class="filter-button" data-tab="reviewed" type="button">Reviewed</button>
+        <button class="filter-button" data-tab="all" type="button">All reports</button>
+        <button class="filter-button" data-tab="bans" type="button">Banned users</button>
+      </div>
+      <div id="adminList" class="explore-list"></div>
+    </div>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

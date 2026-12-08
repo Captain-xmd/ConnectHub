@@ -69,3 +69,30 @@
 .dev-credit{margin-top:8px;font-size:12px;color:var(--muted);text-align:center}
 .dev-credit strong{color:#00ff9c;letter-spacing:.5px}
 .auth-card .dev-credit{margin-top:6px}
+
+/* ---------- mentions & profile pages ---------- */
+.mention{background:none;border:0;padding:0;color:#8be9fd;cursor:pointer;font:inherit}
+.mention:hover{text-decoration:underline}
+.name-link{background:none;border:0;padding:0;font:inherit;font-weight:700;color:inherit;cursor:pointer;text-align:left}
+.name-link:hover{color:#00ff9c;text-decoration:underline}
+.suggestion-info .name-link{display:block}
+.post-author .name-link{display:block}
+.user-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:14px 0}
+.user-posts-h{margin:18px 0 10px}
+
+/* ---------- admin dashboard ---------- */
+.admin-page{max-width:900px}
+.admin-title{margin:4px 0 14px;color:#00ff9c}
+.admin-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px}
+.stat{padding:14px;text-align:center}
+.stat strong{display:block;font-size:24px;color:#00ff9c}
+.stat span{font-size:12px;color:var(--muted)}
+.admin-tabs{margin-bottom:12px;flex-wrap:wrap}
+.report-card{padding:16px;display:block}
+.report-head{margin-bottom:6px}
+.report-who{margin:4px 0;font-size:14px}
+.report-details{margin:6px 0;color:var(--muted);font-style:italic}
+.report-quote{margin:6px 0 10px;padding:10px 12px;border-left:3px solid #00ff9c;background:#060b0f;white-space:pre-wrap;word-break:break-word;max-height:220px;overflow:auto}
+.report-actions-row{display:flex;flex-wrap:wrap;gap:8px}
+.follow-button.danger{border-color:#ff2e63;color:#ff2e63}
+.follow-button.danger:hover{background:#ff2e63;color:#fff}

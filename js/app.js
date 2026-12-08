@@ -14,6 +14,8 @@
     else { node.style.backgroundImage = ""; node.textContent = nameOf(p)[0].toUpperCase(); }
   }
   const avatar = (p, extra) => { const a = el("div", "avatar " + COLORS[(nameOf(p).charCodeAt(0) || 0) % 4] + (extra || "")); setAv(a, p); return a; };
+  const friendly = (e) => (/row-level security/i.test((e && e.message) || "") ? "Your account is restricted, or this person has blocked you." : (e && e.message) || "Something went wrong.");
+  const nameLink = (p) => { const b = el("button", "name-link", nameOf(p)); b.type = "button"; b.onclick = () => openProfile(p); return b; };
   const ago = (d) => { const s = (Date.now() - new Date(d)) / 1000; return s < 60 ? "just now" : s < 3600 ? Math.floor(s / 60) + " min ago" : s < 86400 ? Math.floor(s / 3600) + " h ago" : Math.floor(s / 86400) + " d ago"; };
 
   const TIKTOK = /https?:\/\/(?:www\.)?tiktok\.com\/@[\w.\-]+\/video\/(\d{8,25})/i;
@@ -21,14 +23,15 @@
 
   // Turns ```lang ... ``` into code blocks (textContent only, so code can never run as HTML)
   // Hashtags (same rule as the trending_hashtags SQL function). Built with textContent only.
-  const HASH = /(^|[^A-Za-z0-9_&])#([0-9_]*[A-Za-z][A-Za-z0-9_]{0,29})/g;
+  const TOKEN = /(^|[^A-Za-z0-9_&])(?:#([0-9_]*[A-Za-z][A-Za-z0-9_]{0,29})|@([A-Za-z0-9_]{3,20}))/g;
   function richText(node, text) {
-    let last = 0, m; HASH.lastIndex = 0;
-    while ((m = HASH.exec(text))) {
-      const start = m.index + m[1].length;
+    let last = 0, m; TOKEN.lastIndex = 0;
+    while ((m = TOKEN.exec(text))) {
+      const start = m.index + m[1].length, tag = m[2], who = m[3];
       if (start > last) node.append(document.createTextNode(text.slice(last, start)));
-      const a = el("button", "hashtag", "#" + m[2]); a.type = "button"; a.dataset.act = "tag"; a.dataset.tag = m[2].toLowerCase();
-      node.append(a); last = start + 1 + m[2].length;
+      const a = el("button", tag ? "hashtag" : "mention", (tag ? "#" : "@") + (tag || who)); a.type = "button";
+      if (tag) { a.dataset.act = "tag"; a.dataset.tag = tag.toLowerCase(); } else { a.dataset.act = "mention"; a.dataset.user = who.toLowerCase(); }
+      node.append(a); last = start + 1 + (tag || who).length;
     }
     if (last < text.length) node.append(document.createTextNode(text.slice(last)));
   }
@@ -47,6 +50,7 @@
     return wrap;
   }
 
+  const POST_SEL = "id,content,created_at,user_id,media_url,media_type,profiles!posts_user_id_fkey(username,full_name,avatar_url),likes(user_id),comments(id,user_id,content,created_at,profiles!comments_user_id_fkey(username,full_name))";
   const posts = $("postsContainer");
   if (!cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) { posts.replaceChildren(el("p", "empty-state", "Add your Supabase keys to js/config.js to start.")); return; }
   const db = supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
@@ -93,7 +97,7 @@
       $("postInput").value = ""; $("characterCount").textContent = "0 / 2000";
       postFile = null; $("postFile").value = ""; $("postFileName").textContent = "";
       showToast("Posted!"); loadPosts(); loadTrends();
-    } catch (e) { showToast("Could not post: " + e.message); }
+    } catch (e) { showToast("Could not post: " + friendly(e)); }
     finally { btn.disabled = false; btn.textContent = "+ Publish Post"; }
   });
 
@@ -107,7 +111,8 @@
     const art = el("article", "card post");
     art.dataset.id = p.id; art.dataset.uid = p.user_id; art.dataset.uname = p.profiles?.username || "";
     const head = el("div", "post-header"), who = el("div", "post-author");
-    who.append(el("strong", "", nameOf(p.profiles)), el("span", "", "@" + (p.profiles?.username || "?") + " · " + ago(p.created_at)));
+    const an = el("button", "name-link", nameOf(p.profiles)); an.type = "button"; an.dataset.act = "user"; an.dataset.uid = p.user_id;
+    who.append(an, el("span", "", "@" + (p.profiles?.username || "?") + " · " + ago(p.created_at)));
     head.append(avatar(p.profiles), who);
     if (mine) { const d = el("button", "more-button", "Delete"); d.dataset.act = "delete"; head.append(d); }
     else {
@@ -144,7 +149,9 @@
     area.append(inp, send); art.append(area);
     p.comments.sort((a, b) => new Date(a.created_at) - new Date(b.created_at)).forEach((c) => {
       const row = el("div", "post-content comment-row");
-      row.append(el("strong", "", nameOf(c.profiles) + ": "), el("span", "", c.content));
+      const cn = el("button", "name-link", nameOf(c.profiles)); cn.type = "button"; cn.dataset.act = "user"; cn.dataset.uid = c.user_id || "";
+      const cs = el("span"); richText(cs, c.content);
+      row.append(cn, document.createTextNode(": "), cs);
       if (c.user_id && c.user_id !== uid) { const r = el("button", "mini-link", "report"); r.type = "button"; r.dataset.act = "reportc"; r.dataset.cid = c.id; r.dataset.uid = c.user_id; row.append(r); }
       art.append(row);
     });
@@ -153,7 +160,7 @@
 
   async function loadPosts() {
     const { data, error } = await db.from("posts")
-      .select("id,content,created_at,user_id,media_url,media_type,profiles!posts_user_id_fkey(username,full_name,avatar_url),likes(user_id),comments(id,user_id,content,created_at,profiles!comments_user_id_fkey(username,full_name))")
+      .select(POST_SEL)
       .order("created_at", { ascending: false }).limit(50);
     if (error) return showToast("Could not load posts: " + error.message);
     let list = data.filter((p) => !blocked.has(p.user_id)).map((p) => ({ ...p, comments: p.comments.filter((c) => !blocked.has(c.user_id)) }));
@@ -161,6 +168,7 @@
     if (filter === "Videos") list = list.filter((p) => tiktokId(p.content));
     if (filter === "Popular") list = [...list].sort((a, b) => b.likes.length - a.likes.length);
     posts.replaceChildren(...list.map(renderPost));
+    if (viewUser && !$("view-user").classList.contains("hidden")) loadUserPosts();
     applySearch();
   }
 
@@ -173,7 +181,7 @@
   }
   $("searchInput").addEventListener("input", applySearch);
 
-  posts.addEventListener("click", async (e) => {
+  async function onPostClick(e) {
     const b = e.target.closest("button[data-act]"); if (!b) return;
     const art = b.closest(".post"), id = Number(art.dataset.id), act = b.dataset.act;
     if (act === "copycode") {
@@ -181,6 +189,8 @@
       return;
     }
     if (act === "tag") { searchByTag(b.dataset.tag); return; }
+    if (act === "mention") { openProfileByName(b.dataset.user); return; }
+    if (act === "user") { if (b.dataset.uid) openProfile(b.dataset.uid); return; }
     if (act === "like") {
       const liked = b.classList.contains("liked");
       const { error } = liked ? await db.from("likes").delete().match({ post_id: id, user_id: uid }) : await db.from("likes").insert({ post_id: id, user_id: uid });
@@ -204,7 +214,9 @@
       const text = art.querySelector(".post-content").textContent;
       try { navigator.share ? await navigator.share({ title: "ConnectHub", text }) : (await navigator.clipboard.writeText(text), showToast("Post copied!")); } catch { /* cancelled */ }
     }
-  });
+  }
+  posts.addEventListener("click", onPostClick);
+  $("userPosts").addEventListener("click", onPostClick);
 
   document.querySelectorAll(".filter-button").forEach((b) => b.addEventListener("click", () => {
     document.querySelectorAll(".filter-button").forEach((x) => x.classList.remove("selected"));
@@ -218,7 +230,7 @@
     box.replaceChildren(...(people.length ? people : [null]).map((p) => {
       if (!p) return el("small", "", "You're following everyone. 🎉");
       const row = el("div", "suggestion"), info = el("div", "suggestion-info");
-      info.append(el("strong", "", nameOf(p)), el("small", "", "@" + p.username));
+      info.append(nameLink(p), el("small", "", "@" + p.username));
       const btn = el("button", "follow-button", "Follow");
       btn.onclick = async () => {
         const on = !btn.classList.contains("following");
@@ -238,8 +250,9 @@
     setAv($("setAvatar"), profile);
   };
   paintMe();
-  const VIEWS = ["home", "explore", "notifications", "messages", "profile", "settings"];
+  const VIEWS = ["home", "explore", "notifications", "messages", "profile", "user", "settings"];
   function show(v) {
+    if (v !== "user" && location.hash.startsWith("#@")) history.replaceState(null, "", location.pathname + location.search);
     VIEWS.forEach((x) => $("view-" + x).classList.toggle("hidden", x !== v));
     document.querySelectorAll(".nav-link[data-view]").forEach((a) => a.classList.toggle("active", a.dataset.view === v));
     if (v === "messages") loadMessages();
@@ -319,7 +332,7 @@
   async function sendDm() {
     const content = $("dmInput").value.trim(); if (!content || !active) return;
     const { error } = await db.from("messages").insert({ sender_id: uid, recipient_id: active, content });
-    if (error) return showToast("Could not send: " + error.message);
+    if (error) return showToast("Could not send: " + friendly(error));
     $("dmInput").value = ""; loadMessages();
   }
   $("dmSend").addEventListener("click", sendDm);
@@ -397,7 +410,7 @@
     const shown = (data || []).filter((p) => !blocked.has(p.id));
     $("exploreList").replaceChildren(...shown.map((p) => {
       const row = el("div", "card explore-row"), info = el("div", "suggestion-info");
-      info.append(el("strong", "", nameOf(p)), el("small", "", "@" + p.username + (p.bio ? " · " + p.bio : "")));
+      info.append(nameLink(p), el("small", "", "@" + p.username + (p.bio ? " · " + p.bio : "")));
       const f = el("button", "follow-button" + (following.has(p.id) ? " following" : ""), following.has(p.id) ? "Following" : "Follow");
       f.onclick = async () => {
         const on = !f.classList.contains("following");
@@ -416,16 +429,18 @@
   const getSeen = () => { try { return Number(localStorage.getItem(seenKey)) || 0; } catch { return 0; } };
   const setSeen = () => { try { localStorage.setItem(seenKey, String(Date.now())); } catch { /* ignore */ } };
   async function fetchNotifs() {
-    const [c, l, f] = await Promise.all([
+    const [c, l, f, mn] = await Promise.all([
       db.from("comments").select("created_at,user_id,content,profiles!comments_user_id_fkey(username),posts!inner(user_id)").eq("posts.user_id", uid).neq("user_id", uid).order("created_at", { ascending: false }).limit(20),
       db.from("likes").select("created_at,user_id,profiles!likes_user_id_fkey(username),posts!inner(user_id,content)").eq("posts.user_id", uid).neq("user_id", uid).order("created_at", { ascending: false }).limit(20),
       db.from("follows").select("created_at,follower_id,profiles!follows_follower_id_fkey(username)").eq("following_id", uid).order("created_at", { ascending: false }).limit(20),
+      db.from("mentions").select("created_at,by_id,post_id,profiles!mentions_by_id_fkey(username),posts(content)").eq("mentioned_id", uid).order("created_at", { ascending: false }).limit(20),
     ]);
     const who = (x) => "@" + (x.profiles?.username || "someone");
     return [
       ...(c.data || []).filter((x) => !blocked.has(x.user_id)).map((x) => ({ t: x.created_at, icon: "💬", text: who(x) + " commented: " + x.content.slice(0, 60) })),
       ...(l.data || []).filter((x) => !blocked.has(x.user_id)).map((x) => ({ t: x.created_at, icon: "♥", text: who(x) + " liked your post: " + x.posts.content.slice(0, 40) })),
       ...(f.data || []).filter((x) => !blocked.has(x.follower_id)).map((x) => ({ t: x.created_at, icon: "👤", text: who(x) + " started following you" })),
+      ...(mn.data || []).filter((x) => !blocked.has(x.by_id)).map((x) => ({ t: x.created_at, icon: "＠", text: who(x) + " mentioned you: " + ((x.posts && x.posts.content) || "").slice(0, 50) })),
     ].filter((n) => n.t).sort((a, b) => new Date(b.t) - new Date(a.t)).slice(0, 30);
   }
   async function loadNotifications() {
@@ -600,15 +615,81 @@
     const { data } = await db.from("profiles").select("id,username,full_name,avatar_url").in("id", ids);
     box.replaceChildren(...(data || []).map((p) => {
       const row = el("div", "suggestion"), info = el("div", "suggestion-info");
-      info.append(el("strong", "", nameOf(p)), el("small", "", "@" + p.username));
+      info.append(nameLink(p), el("small", "", "@" + p.username));
       const btn = el("button", "follow-button", "Unblock"); btn.type = "button"; btn.onclick = () => unblockUser(p.id);
       row.append(avatar(p), info, btn); return row;
     }));
   }
 
+  // ---------- public profile pages ----------
+  let viewUser = null;
+  async function openProfileByName(name) {
+    name = String(name || "").toLowerCase().replace(/[^a-z0-9_]/g, "");
+    if (!name) return;
+    const { data } = await db.from("profiles").select("*").eq("username", name).maybeSingle();
+    if (!data) return showToast("No user called @" + name + ".");
+    openProfile(data);
+  }
+  async function openProfile(who) {
+    let p = who;
+    if (typeof who === "string") {
+      if (who === uid) return show("profile");
+      p = (await db.from("profiles").select("*").eq("id", who).maybeSingle()).data;
+    }
+    if (!p) return showToast("Profile not found.");
+    if (p.id === uid) return show("profile");
+    viewUser = p; show("user");
+    history.replaceState(null, "", "#@" + p.username);
+    window.scrollTo({ top: 0 });
+    renderUserProfile(); loadUserPosts();
+  }
+  async function renderUserProfile() {
+    const p = viewUser; if (!p) return;
+    const count = async (t, col) => (await db.from(t).select("*", { count: "exact", head: true }).eq(col, p.id)).count || 0;
+    const [np, fr, fg] = await Promise.all([count("posts", "user_id"), count("follows", "following_id"), count("follows", "follower_id")]);
+    if (!viewUser || viewUser.id !== p.id) return;
+    const stats = el("div", "profile-stats");
+    [[np, "posts"], [fr, "followers"], [fg, "following"]].forEach(([n, l]) => { const d = el("div"); d.append(el("strong", "", String(n)), el("span", "", l)); stats.append(d); });
+    const actions = el("div", "user-actions"), btn = (t, fn) => { const b = el("button", "follow-button", t); b.type = "button"; b.onclick = fn; return b; };
+    if (blocked.has(p.id)) {
+      actions.append(btn("Unblock", async () => { await unblockUser(p.id); renderUserProfile(); loadUserPosts(); }));
+    } else {
+      const f = btn(following.has(p.id) ? "Following" : "Follow", async () => {
+        const on = !following.has(p.id);
+        const { error } = on ? await db.from("follows").insert({ follower_id: uid, following_id: p.id }) : await db.from("follows").delete().match({ follower_id: uid, following_id: p.id });
+        if (error) return showToast(error.message);
+        on ? following.add(p.id) : following.delete(p.id); loadSuggestions(); renderUserProfile();
+      });
+      if (following.has(p.id)) f.classList.add("following");
+      actions.append(f,
+        btn("✉ Message", () => { active = p.id; show("messages"); }),
+        btn("⚑ Report", () => openReport({ user: p.id })),
+        btn("⛔ Block", async () => { await blockUser(p.id, p.username); if (blocked.has(p.id)) show("home"); }));
+    }
+    $("userBox").replaceChildren(avatar(p, " large"), el("h2", "", nameOf(p)), el("p", "muted", "@" + p.username),
+      el("p", "bio", p.bio || "No bio yet."), stats, actions, el("small", "", "Joined " + new Date(p.created_at || Date.now()).toLocaleDateString()));
+  }
+  async function loadUserPosts() {
+    const p = viewUser; if (!p) return;
+    if (blocked.has(p.id)) return $("userPosts").replaceChildren(el("p", "empty-state", "You blocked this user."));
+    const { data, error } = await db.from("posts").select(POST_SEL).eq("user_id", p.id).order("created_at", { ascending: false }).limit(50);
+    if (error) return showToast("Could not load posts: " + error.message);
+    if (!viewUser || viewUser.id !== p.id) return;
+    const list = data.map((x) => ({ ...x, comments: x.comments.filter((c) => !blocked.has(c.user_id)) }));
+    $("userPosts").replaceChildren(...(list.length ? list.map(renderPost) : [el("p", "empty-state", "No posts yet.")]));
+  }
+  $("userBack").onclick = () => show("home");
+
+  // ---------- admin link + banned notice (needs schema_v6.sql) ----------
+  db.rpc("is_admin").then(({ data }) => { if (data === true) $("adminLink").classList.remove("hidden"); }).catch(() => {});
+  db.rpc("am_i_banned").then(({ data }) => {
+    if (data === true) { $("publishButton").disabled = true; showToast("Your account is restricted: you can read, but not post or message."); }
+  }).catch(() => {});
+
   await Promise.all([loadFollowing(), loadBlocks()]);
   loadSuggestions(); loadPosts(); loadTrends(); updateMsgBadge();
   // Deep link from the installed app's shortcut (e.g. index.html#messages)
   const startView = location.hash.slice(1);
-  if (VIEWS.includes(startView) && startView !== "home") show(startView);
+  if (VIEWS.includes(startView) && startView !== "home" && startView !== "user") show(startView);
+  else if (startView.startsWith("@")) openProfileByName(startView.slice(1));
 })();
