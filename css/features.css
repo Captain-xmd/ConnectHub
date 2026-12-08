@@ -96,3 +96,14 @@
 .report-actions-row{display:flex;flex-wrap:wrap;gap:8px}
 .follow-button.danger{border-color:#ff2e63;color:#ff2e63}
 .follow-button.danger:hover{background:#ff2e63;color:#fff}
+
+/* ---------- edit / delete direct messages ---------- */
+.dm-actions{align-self:flex-end;display:inline-flex;gap:2px;margin-top:2px;opacity:.55;transition:opacity .15s}
+.dm-msg:hover .dm-actions,.dm-actions:focus-within{opacity:1}
+@media (hover:none){.dm-actions{opacity:.9}}
+.dm-act{background:none;border:0;padding:2px 5px;font-size:13px;color:var(--muted);cursor:pointer;border-radius:5px}
+.dm-act:hover,.dm-act:focus-visible{color:#00ff9c;background:rgba(0,255,156,.1)}
+.dm-act:last-child:hover{color:#ff2e63;background:rgba(255,46,99,.1)}
+.dm-edit{display:flex;flex-direction:column;gap:6px;min-width:200px}
+.dm-edit input{width:100%;padding:8px;border:1px solid var(--border);border-radius:8px}
+.dm-edit-btns{display:flex;gap:6px;justify-content:flex-end}

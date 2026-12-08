@@ -28,3 +28,6 @@ Run `supabase/schema_v6.sql` once in the SQL Editor (after v5).
 - **Admin dashboard** (`admin.html`): review reports, dismiss/mark reviewed, delete reported posts or comments, ban and unban users. To make yourself an admin, run this once (replace the username):
   `insert into public.admins (user_id) select id from public.profiles where username = 'YOUR_USERNAME';`
   Banned accounts can still read but cannot post, comment, message or add statuses. The "Admin" link only appears for admins, and every action is re-checked on the server.
+
+## Feature pack (v7): edit and delete messages
+Run `supabase/schema_v7.sql` once (after v6). In Messages, hover your own message (always visible on touch screens) for ✎ edit (text only) and 🗑 delete. Edits show "edited"; deleting removes the message, and any photo/video/voice file, for both people. A database trigger makes sure recipients can still only mark messages read, never rewrite them.

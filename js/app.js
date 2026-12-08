@@ -332,7 +332,7 @@
     $("dmMsgs").replaceChildren(...(c ? c.msgs : []).map((m) => { const d = el("div", "dm-msg " + (m.sender_id === uid ? "mine" : "theirs")); const url = m.media_path && signed.get(m.media_path);
       if (url) { const k = m.media_type === "video" ? "video" : m.media_type === "audio" ? "audio" : "img"; const x = el(k); x.src = url; if (k !== "img") x.controls = true; else x.alt = "Photo"; d.append(x); }
       else if (m.media_path) d.append(el("span", "", m.content)); else d.append(el("span", "", m.content));
-      d.append(el("small", "", ago(m.created_at))); return d; }));
+      d.append(el("small", "", ago(m.created_at) + (m.edited_at ? " · edited" : ""))); if (m.sender_id === uid) d.append(dmActions(m)); return d; }));
     $("dmMsgs").scrollTop = $("dmMsgs").scrollHeight;
     markRead(active);
   }
@@ -343,6 +343,40 @@
     if (error) return showToast("Could not send: " + friendly(error));
     $("dmInput").value = ""; loadMessages();
   }
+  // ---------- edit / delete your own messages (needs schema_v7.sql) ----------
+  function dmActions(m) {
+    const bar = el("span", "dm-actions");
+    const mk = (t, title, fn) => { const b = el("button", "dm-act", t); b.type = "button"; b.title = title; b.setAttribute("aria-label", title); b.onclick = fn; return b; };
+    if (!m.media_path) bar.append(mk("✎", "Edit message", (e) => startEdit(m, e.currentTarget.closest(".dm-msg"))));
+    bar.append(mk("🗑", "Delete message", () => deleteMsg(m)));
+    return bar;
+  }
+  function startEdit(m, d) {
+    const box = el("div", "dm-edit"), inp = el("input"); inp.value = m.content; inp.maxLength = 1000; inp.setAttribute("aria-label", "Edit message");
+    const save = el("button", "follow-button", "Save"), cancel = el("button", "follow-button", "Cancel");
+    save.type = cancel.type = "button";
+    const done = async () => {
+      const content = inp.value.trim();
+      if (!content || content === m.content) return renderChats();
+      save.disabled = true;
+      const { data, error } = await db.from("messages").update({ content, edited_at: new Date().toISOString() }).eq("id", m.id).eq("sender_id", uid).select("id");
+      if (error) { save.disabled = false; return showToast("Could not edit: " + friendly(error)); }
+      if (!data || !data.length) { save.disabled = false; return showToast("Could not edit. Run supabase/schema_v7.sql first."); }
+      showToast("Message edited."); loadMessages();
+    };
+    save.onclick = done; cancel.onclick = () => renderChats();
+    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") done(); if (e.key === "Escape") renderChats(); });
+    box.append(inp, el("span", "dm-edit-btns")); box.lastChild.append(save, cancel);
+    d.replaceChildren(box); inp.focus();
+  }
+  async function deleteMsg(m) {
+    if (!confirm("Delete this message? It will disappear for both of you.")) return;
+    const { data, error } = await db.from("messages").delete().eq("id", m.id).eq("sender_id", uid).select("id");
+    if (error) return showToast("Could not delete: " + friendly(error));
+    if (!data || !data.length) return showToast("Could not delete. Run supabase/schema_v7.sql first.");
+    if (m.media_path) await db.storage.from("dm").remove([m.media_path]).catch(() => null);
+    showToast("Message deleted."); loadMessages();
+  }
   $("dmSend").addEventListener("click", sendDm);
   $("dmInput").addEventListener("keydown", (e) => { if (e.key === "Enter") sendDm(); });
   db.channel("dm-" + uid).on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: "recipient_id=eq." + uid },
@@ -350,7 +384,20 @@
       if (payload.new && blocked.has(payload.new.sender_id)) return;
       showToast("💬 New private message");
       if (!$("view-messages").classList.contains("hidden")) loadMessages(); else updateMsgBadge();
-    }).subscribe();
+    })
+    // The other person edited a message: refresh if the text changed (ignores plain read-receipt updates).
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages", filter: "recipient_id=eq." + uid }, (payload) => {
+      const n = payload.new; if (!n || $("view-messages").classList.contains("hidden")) return;
+      const known = [...chats.values()].flatMap((c) => c.msgs).find((x) => x.id === n.id);
+      if (!known || known.content !== n.content) loadMessages();
+    })
+    // The other person deleted a message (delete events carry only the id, so match it against what we have).
+    .on("postgres_changes", { event: "DELETE", schema: "public", table: "messages" }, (payload) => {
+      const id = payload.old && payload.old.id; updateMsgBadge();
+      if ($("view-messages").classList.contains("hidden")) return;
+      if ([...chats.values()].some((c) => c.msgs.some((x) => x.id === id))) loadMessages();
+    })
+    .subscribe();
 
   // ---------- unread message badge ----------
   // Needs supabase/schema_v5.sql (messages.read_at). Without it the badge simply stays hidden.
