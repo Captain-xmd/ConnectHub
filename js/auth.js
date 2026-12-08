@@ -32,7 +32,7 @@
       const username = $("username").value.trim().toLowerCase();
       if (!/^[a-z0-9_]{3,20}$/.test(username)) { btn.disabled = false; return say("Username: 3-20 letters, numbers or _."); }
       res = await db.auth.signUp({ email, password, options: {
-        emailRedirectTo: new URL("index.html", location.href).href,
+        emailRedirectTo: new URL("./", location.href).href,
         data: { username, full_name: $("fullName").value.trim() } } });
       if (!res.error && !res.data.session) { btn.disabled = false; return say("Check your email to confirm, then sign in.", true); }
     } else {
