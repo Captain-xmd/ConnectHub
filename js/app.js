@@ -171,6 +171,99 @@
     }));
   }
 
+  // ---------- views, profile, settings ----------
+  const paintMe = () => {
+    document.querySelectorAll('[data-me="avatar"]').forEach((x) => (x.textContent = nameOf(profile)[0].toUpperCase()));
+    document.querySelectorAll('[data-me="name"]').forEach((x) => (x.textContent = nameOf(profile)));
+  };
+  const VIEWS = ["home", "messages", "profile", "settings"];
+  function show(v) {
+    VIEWS.forEach((x) => $("view-" + x).classList.toggle("hidden", x !== v));
+    document.querySelectorAll(".nav-link[data-view]").forEach((a) => a.classList.toggle("active", a.dataset.view === v));
+    if (v === "messages") loadMessages();
+    if (v === "profile") loadProfileView();
+    if (v === "settings") { $("setName").value = profile.full_name || ""; $("setBio").value = profile.bio || ""; }
+  }
+  document.querySelectorAll(".nav-link[data-view]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); show(a.dataset.view); }));
+  document.querySelectorAll(".nav-link[data-soon]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); showToast("Coming soon."); }));
+
+  async function loadProfileView() {
+    const count = async (t, col) => (await db.from(t).select("*", { count: "exact", head: true }).eq(col, uid)).count || 0;
+    const [np, fr, fg] = await Promise.all([count("posts", "user_id"), count("follows", "following_id"), count("follows", "follower_id")]);
+    const p = (await db.from("profiles").select("*").eq("id", uid).maybeSingle()).data || profile;
+    const stats = el("div", "profile-stats");
+    [[np, "posts"], [fr, "followers"], [fg, "following"]].forEach(([n, l]) => { const d = el("div"); d.append(el("strong", "", String(n)), el("span", "", l)); stats.append(d); });
+    $("profileBox").replaceChildren(avatar(p, " large"), el("h2", "", nameOf(p)), el("p", "muted", "@" + p.username),
+      el("p", "bio", p.bio || "No bio yet. Add one in Settings."), stats,
+      el("small", "", "Joined " + new Date(p.created_at || Date.now()).toLocaleDateString()));
+  }
+  $("saveProfile").addEventListener("click", async () => {
+    const full_name = $("setName").value.trim(), bio = $("setBio").value.trim().slice(0, 160);
+    const { error } = await db.from("profiles").update({ full_name, bio }).eq("id", uid);
+    if (error) return showToast("Could not save: " + error.message);
+    Object.assign(profile, { full_name, bio }); paintMe(); showToast("Profile saved.");
+  });
+  $("savePass").addEventListener("click", async () => {
+    const pw = $("setPass").value;
+    if (pw.length < 8) return showToast("Password must be at least 8 characters.");
+    const { error } = await db.auth.updateUser({ password: pw });
+    if (error) return showToast(error.message);
+    $("setPass").value = ""; showToast("Password changed.");
+  });
+
+  // ---------- private messages ----------
+  let chats = new Map(), active = null;
+  async function loadMessages() {
+    const { data, error } = await db.from("messages").select("*").order("created_at", { ascending: true }).limit(500);
+    if (error) return showToast("Messages: " + error.message);
+    chats = new Map(); const ids = new Set(active ? [active] : []);
+    data.forEach((m) => {
+      const o = m.sender_id === uid ? m.recipient_id : m.sender_id; ids.add(o);
+      if (!chats.has(o)) chats.set(o, { msgs: [] }); chats.get(o).msgs.push(m);
+    });
+    if (ids.size) {
+      const { data: ps } = await db.from("profiles").select("id,username,full_name").in("id", [...ids]);
+      (ps || []).forEach((p) => { if (!chats.has(p.id)) chats.set(p.id, { msgs: [] }); chats.get(p.id).p = p; });
+    }
+    const { data: all } = await db.from("profiles").select("id,username,full_name").neq("id", uid).limit(100);
+    $("dmPick").replaceChildren(new Option("+ New message...", ""), ...(all || []).map((p) => new Option(nameOf(p) + " (@" + p.username + ")", p.id)));
+    renderChats();
+  }
+  function renderChats() {
+    const rows = [...chats.entries()].filter(([, c]) => c.p).sort((a, b) => new Date(b[1].msgs.at(-1)?.created_at || 0) - new Date(a[1].msgs.at(-1)?.created_at || 0));
+    $("dmChats").replaceChildren(...rows.map(([id, c]) => {
+      const b = el("button", "dm-chat" + (id === active ? " on" : ""));
+      b.append(avatar(c.p), el("span", "", nameOf(c.p) + " " ), el("small", "", c.msgs.at(-1)?.content.slice(0, 28) || "new chat"));
+      b.onclick = () => { active = id; renderChats(); }; return b;
+    }));
+    const c = chats.get(active);
+    $("dmInput").disabled = $("dmSend").disabled = !c;
+    $("dmHead").textContent = c?.p ? "@" + c.p.username : "Pick a conversation";
+    $("dmMsgs").replaceChildren(...(c ? c.msgs : []).map((m) => { const d = el("div", "dm-msg " + (m.sender_id === uid ? "mine" : "theirs")); d.append(el("span", "", m.content), el("small", "", ago(m.created_at))); return d; }));
+    $("dmMsgs").scrollTop = $("dmMsgs").scrollHeight;
+  }
+  $("dmPick").addEventListener("change", (e) => { if (e.target.value) { active = e.target.value; loadMessages(); } });
+  async function sendDm() {
+    const content = $("dmInput").value.trim(); if (!content || !active) return;
+    const { error } = await db.from("messages").insert({ sender_id: uid, recipient_id: active, content });
+    if (error) return showToast("Could not send: " + error.message);
+    $("dmInput").value = ""; loadMessages();
+  }
+  $("dmSend").addEventListener("click", sendDm);
+  $("dmInput").addEventListener("keydown", (e) => { if (e.key === "Enter") sendDm(); });
+  db.channel("dm-" + uid).on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: "recipient_id=eq." + uid },
+    () => { showToast("💬 New private message"); if (!$("view-messages").classList.contains("hidden")) loadMessages(); }).subscribe();
+
+  // ---------- welcome screen (first visit on this browser) ----------
+  try {
+    const key = "ch_welcomed_" + uid;
+    if (!localStorage.getItem(key)) {
+      $("welcomeTitle").textContent = "WELCOME TO THE DARK WEB, @" + profile.username.toUpperCase();
+      $("welcome").classList.remove("hidden");
+      $("welcomeBtn").onclick = () => { $("welcome").classList.add("hidden"); localStorage.setItem(key, "1"); };
+    }
+  } catch { /* storage blocked: skip welcome */ }
+
   await loadFollowing();
   loadSuggestions(); loadPosts();
 })();

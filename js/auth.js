@@ -42,7 +42,9 @@
     if (res.error) {
       const m = res.error.message.toLowerCase();
       return say(m.includes("invalid login") ? "Wrong email or password."
-        : m.includes("already") ? "That email already has an account." : res.error.message);
+        : m.includes("already") ? "That email already has an account."
+        : m.includes("rate limit") ? "Too many emails sent. Wait about an hour, or ask the admin to turn off email confirmation."
+        : res.error.message);
     }
     say("> ACCESS GRANTED", true);
     setTimeout(() => (location.href = "index.html"), 700);

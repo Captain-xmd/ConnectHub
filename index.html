@@ -56,12 +56,12 @@
 </div>
 
 <nav class="navigation">
-<a href="#" class="nav-link active">⌂ <span>Home</span></a>
-<a href="#" class="nav-link">⌕ <span>Explore</span></a>
-<a href="#" class="nav-link">♡ <span>Notifications</span></a>
-<a href="#" class="nav-link">✉ <span>Messages</span></a>
-<a href="#" class="nav-link">♙ <span>My Profile</span></a>
-<a href="#" class="nav-link">⚙ <span>Settings</span></a>
+<a href="#" class="nav-link active" data-view="home">⌂ <span>Home</span></a>
+<a href="#" class="nav-link" data-soon="1">⌕ <span>Explore</span></a>
+<a href="#" class="nav-link" data-soon="1">♡ <span>Notifications</span></a>
+<a href="#" class="nav-link" data-view="messages">✉ <span>Messages</span></a>
+<a href="#" class="nav-link" data-view="profile">♙ <span>My Profile</span></a>
+<a href="#" class="nav-link" data-view="settings">⚙ <span>Settings</span></a>
 <a href="#" id="logoutLink" class="nav-link">⎋ <span>Log out</span></a>
 </nav>
 
@@ -73,6 +73,7 @@
 
 <!-- MAIN FEED -->
 <main class="feed">
+<div id="view-home">
 
 <div class="page-heading">
 <div>
@@ -117,6 +118,40 @@
 <p>Try another search or publish something new.</p>
 </div>
 
+</div>
+
+<section id="view-profile" class="view hidden">
+<div class="page-heading"><div><h1>&gt; my_profile</h1><p>This is how others see you.</p></div></div>
+<div id="profileBox" class="card profile-box"></div>
+</section>
+
+<section id="view-settings" class="view hidden">
+<div class="page-heading"><div><h1>&gt; settings</h1><p>Edit your profile and password.</p></div></div>
+<div class="card settings-card">
+<label>&gt; full_name<input id="setName" maxlength="60"></label>
+<label>&gt; bio (max 160)<textarea id="setBio" maxlength="160" rows="3"></textarea></label>
+<button id="saveProfile" class="primary-button">Save profile</button>
+<hr>
+<label>&gt; new_password<input id="setPass" type="password" autocomplete="new-password" placeholder="At least 8 characters"></label>
+<button id="savePass" class="primary-button">Change password</button>
+</div>
+</section>
+
+<section id="view-messages" class="view hidden">
+<div class="page-heading"><div><h1>&gt; private_messages</h1><p>Only you and the other person can read these.</p></div></div>
+<div class="dm card">
+<div class="dm-list"><select id="dmPick"></select><div id="dmChats"></div></div>
+<div class="dm-thread"><div id="dmHead" class="dm-head">Pick a conversation</div><div id="dmMsgs" class="dm-msgs"></div>
+<div class="dm-send"><input id="dmInput" maxlength="1000" placeholder="Type a private message..." disabled><button id="dmSend" class="primary-button" disabled>Send</button></div></div>
+</div>
+</section>
+
+<div id="welcome" class="welcome hidden"><div class="welcome-box">
+<p class="w-small">&gt; access granted</p>
+<h2 id="welcomeTitle">WELCOME TO THE DARK WEB</h2>
+<p>(just kidding, it's a friendly dev hub 😈) Share code, follow people and send private messages.</p>
+<button id="welcomeBtn" class="primary-button">&gt; enter the network</button>
+</div></div>
 </main>
 
 <!-- RIGHT SIDEBAR -->
