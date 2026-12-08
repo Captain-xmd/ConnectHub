@@ -63,7 +63,15 @@
   document.querySelectorAll('[data-me="avatar"]').forEach((a) => (a.textContent = nameOf(profile)[0].toUpperCase()));
   document.querySelectorAll('[data-me="name"]').forEach((n) => (n.textContent = nameOf(profile)));
   document.querySelectorAll('[data-me="handle"]').forEach((n) => (n.textContent = "@" + profile.username));
-  $("logoutLink").addEventListener("click", async (e) => { e.preventDefault(); await db.auth.signOut(); location.href = "login.html"; });
+  $("logoutLink").addEventListener("click", async (e) => {
+    e.preventDefault();
+    // Revoke on the server if we can, but ALWAYS wipe the local session: if the network call fails,
+    // supabase-js keeps the session and login.html would sign you straight back in.
+    try { await db.auth.signOut(); } catch { /* offline or already expired */ }
+    try { await db.auth.signOut({ scope: "local" }); } catch { /* ignore */ }
+    try { Object.keys(localStorage).filter((k) => /^sb-.*-auth-token/.test(k)).forEach((k) => localStorage.removeItem(k)); } catch { /* storage blocked */ }
+    location.replace("login.html");
+  });
 
   let filter = "For you", following = new Set(), open = new Set(), blocked = new Set();
   const baseTitle = document.title;
