@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="ConnectHub - Connect, share and discover with people around you.">
+  <meta name="theme-color" content="#05080a">
+
+
+  <title>ConnectHub | Connect with the world</title>
+
+
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/upgrade.css">
+  <link rel="stylesheet" href="css/hacker.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" defer></script>
+  <script src="js/config.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+
+
+<body>
+
+
+  <header class="topbar">
+    <a class="brand" href="index.html">
+      <span class="brand-icon">C</span>
+      ConnectHub<span class="cursor">_</span>
+    </a>
+
+
+<div class="search-box">
+<span>⌕</span>
+<input type="search" id="searchInput"
+        placeholder="Search ConnectHub...">
+</div>
+
+<div class="top-actions">
+<button class="icon-button" aria-label="Notifications">♧</button>
+<div class="avatar" data-me="avatar">G</div>
+</div>
+
+  </header>
+
+
+  <div class="app-layout">
+
+
+<!-- LEFT SIDEBAR -->
+<aside class="sidebar">
+<div class="profile-summary">
+<div class="avatar large" data-me="avatar">G</div>
+<h3 data-me="name">Guest User</h3>
+<p data-me="handle">@guest_user</p>
+</div>
+
+<nav class="navigation">
+<a href="#" class="nav-link active">⌂ <span>Home</span></a>
+<a href="#" class="nav-link">⌕ <span>Explore</span></a>
+<a href="#" class="nav-link">♡ <span>Notifications</span></a>
+<a href="#" class="nav-link">✉ <span>Messages</span></a>
+<a href="#" class="nav-link">♙ <span>My Profile</span></a>
+<a href="#" class="nav-link">⚙ <span>Settings</span></a>
+<a href="#" id="logoutLink" class="nav-link">⎋ <span>Log out</span></a>
+</nav>
+
+<div class="sidebar-footer">
+<p>ConnectHub © 2026</p>
+<small>Connect. Share. Grow.</small>
+</div>
+</aside>
+
+<!-- MAIN FEED -->
+<main class="feed">
+
+<div class="page-heading">
+<div>
+<h1>&gt; dev_feed</h1>
+<p>Code, projects and ideas from developers near you.</p>
+</div>
+<span class="online-status">● Community online</span>
+</div>
+
+<!-- POST COMPOSER -->
+<section class="card composer">
+<div class="composer-top">
+<div class="avatar" data-me="avatar">G</div>
+<textarea id="postInput"
+            maxlength="2000"
+            placeholder="$ what are you building? Wrap code in ``` fences. Paste a TikTok link to embed a video."
+            aria-label="Write a post"></textarea>
+</div>
+
+<div class="composer-bottom">
+<span id="characterCount">0 / 2000</span>
+<button id="publishButton" class="primary-button">
++ Publish Post
+</button>
+</div>
+</section>
+
+<!-- FEED FILTERS -->
+<div class="feed-filters">
+<button class="filter-button selected">For you</button>
+<button class="filter-button">Following</button>
+<button class="filter-button">Popular</button>
+<button class="filter-button">Videos</button>
+</div>
+
+<!-- POSTS -->
+<section id="postsContainer" class="posts-container"
+        aria-live="polite"></section>
+
+<div id="emptyState" class="empty-state hidden">
+<h3>No posts found</h3>
+<p>Try another search or publish something new.</p>
+</div>
+
+</main>
+
+<!-- RIGHT SIDEBAR -->
+<aside class="right-sidebar">
+
+<section class="card side-card">
+<h3>Who to follow</h3>
+<div id="suggestions"></div>
+</section>
+
+<section class="card side-card trends">
+<h3>Trending topics</h3>
+<div class="trend">
+<small>Dev · Trending</small>
+<strong>#OpenSource</strong>
+<small>2.4K posts</small>
+</div>
+<div class="trend">
+<small>Learning · Trending</small>
+<strong>#100DaysOfCode</strong>
+<small>1.8K posts</small>
+</div>
+<div class="trend">
+<small>Community · Trending</small>
+<strong>#ConnectHub</strong>
+<small>950 posts</small>
+</div>
+</section>
+
+<p class="copyright">
+About · Privacy · Terms<br>
+© 2026 ConnectHub
+</p>
+
+</aside>
+
+  </div>
+
+
+  <div id="toast" class="toast" role="status"
+    aria-live="polite"></div>
+
+
+</body>
+</html>

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign in | ConnectHub</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/upgrade.css">
+  <link rel="stylesheet" href="css/hacker.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" defer></script>
+  <script src="js/config.js" defer></script>
+  <script src="js/auth.js" defer></script>
+</head>
+<body class="auth-page">
+  <main class="auth-shell">
+    <section class="auth-hero">
+      <a class="brand light" href="index.html"><span class="brand-icon">C</span>ConnectHub</a>
+      <div class="terminal">
+        <p class="t1">root@connecthub:~$ ./join --developers</p>
+        <p class="t2">[ok] loading community ........ done</p>
+        <p class="t3">[ok] share code, ship projects</p>
+        <p class="t4">authenticate to continue<span class="cursor">_</span></p>
+      </div>
+      </section>
+    <section class="auth-card card">
+      <div class="auth-tabs">
+        <button type="button" id="tabLogin" class="selected">Sign in</button>
+        <button type="button" id="tabSignup">Create account</button>
+      </div>
+      <form id="authForm" novalidate>
+        <div id="signupFields" class="hidden">
+          <label>Full name<input id="fullName" autocomplete="name" placeholder="Your name"></label>
+          <label>Username<input id="username" autocomplete="username" placeholder="e.g. captain_k" maxlength="20"></label>
+        </div>
+        <label>Email<input id="email" type="email" autocomplete="email" placeholder="you@example.com"></label>
+        <label>Password<input id="password" type="password" autocomplete="current-password" placeholder="At least 8 characters"></label>
+        <p id="authMsg" class="auth-msg" role="alert"></p>
+        <button id="authSubmit" class="primary-button wide" type="submit">Sign in</button>
+      </form>
+    </section>
+  </main>
+</body>
+</html>
