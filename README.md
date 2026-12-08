@@ -31,3 +31,6 @@ Run `supabase/schema_v6.sql` once in the SQL Editor (after v5).
 
 ## Feature pack (v7): edit and delete messages
 Run `supabase/schema_v7.sql` once (after v6). In Messages, hover your own message (always visible on touch screens) for ✎ edit (text only) and 🗑 delete. Edits show "edited"; deleting removes the message, and any photo/video/voice file, for both people. A database trigger makes sure recipients can still only mark messages read, never rewrite them.
+
+## Single-tab session
+ConnectHub runs in one tab or window at a time (browser tab or installed app). Opening it somewhere new locks the older one behind a "use here" screen. No database changes needed.

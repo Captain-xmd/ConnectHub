@@ -107,3 +107,6 @@
 .dm-edit{display:flex;flex-direction:column;gap:6px;min-width:200px}
 .dm-edit input{width:100%;padding:8px;border:1px solid var(--border);border-radius:8px}
 .dm-edit-btns{display:flex;gap:6px;justify-content:flex-end}
+
+/* ---------- single-tab lock screen ---------- */
+#otherTab{z-index:300}
