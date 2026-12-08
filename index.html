@@ -57,8 +57,8 @@
 
 <nav class="navigation">
 <a href="#" class="nav-link active" data-view="home">⌂ <span>Home</span></a>
-<a href="#" class="nav-link" data-soon="1">⌕ <span>Explore</span></a>
-<a href="#" class="nav-link" data-soon="1">♡ <span>Notifications</span></a>
+<a href="#" class="nav-link" data-view="explore">⌕ <span>Explore</span></a>
+<a href="#" class="nav-link" data-view="notifications">♡ <span>Notifications</span><b id="notifBadge" class="badge hidden"></b></a>
 <a href="#" class="nav-link" data-view="messages">✉ <span>Messages</span></a>
 <a href="#" class="nav-link" data-view="profile">♙ <span>My Profile</span></a>
 <a href="#" class="nav-link" data-view="settings">⚙ <span>Settings</span></a>
@@ -95,6 +95,8 @@
 
 <div class="composer-bottom">
 <span id="characterCount">0 / 2000</span>
+<label class="attach-btn">📎 Photo / Video<input type="file" id="postFile" accept="image/*,video/*" hidden></label>
+<span id="postFileName" class="muted"></span>
 <button id="publishButton" class="primary-button">
 + Publish Post
 </button>
@@ -120,6 +122,17 @@
 
 </div>
 
+<section id="view-explore" class="view hidden">
+<div class="page-heading"><div><h1>&gt; explore</h1><p>Find developers to follow and message.</p></div></div>
+<div class="card settings-card"><input id="exploreQ" placeholder="Search by name or @username..."></div>
+<div id="exploreList" class="explore-list"></div>
+</section>
+
+<section id="view-notifications" class="view hidden">
+<div class="page-heading"><div><h1>&gt; notifications</h1><p>Likes, comments and new followers.</p></div></div>
+<div id="notifList" class="explore-list"></div>
+</section>
+
 <section id="view-profile" class="view hidden">
 <div class="page-heading"><div><h1>&gt; my_profile</h1><p>This is how others see you.</p></div></div>
 <div id="profileBox" class="card profile-box"></div>
@@ -142,7 +155,7 @@
 <div class="dm card">
 <div class="dm-list"><select id="dmPick"></select><div id="dmChats"></div></div>
 <div class="dm-thread"><div id="dmHead" class="dm-head">Pick a conversation</div><div id="dmMsgs" class="dm-msgs"></div>
-<div class="dm-send"><input id="dmInput" maxlength="1000" placeholder="Type a private message..." disabled><button id="dmSend" class="primary-button" disabled>Send</button></div></div>
+<div class="dm-send"><label class="attach-btn">📎<input type="file" id="dmFile" accept="image/*,video/*" hidden></label><button id="dmMic" class="icon-button" type="button" disabled title="Record a voice note">🎤</button><input id="dmInput" maxlength="1000" placeholder="Type a private message..." disabled><button id="dmSend" class="primary-button" disabled>Send</button></div></div>
 </div>
 </section>
 

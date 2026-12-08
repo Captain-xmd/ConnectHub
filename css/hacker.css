@@ -60,3 +60,11 @@ input:focus,textarea:focus,.auth-card input:focus{border-color:#00ff9c!important
 .welcome-box{max-width:460px;text-align:center;padding:34px;border:1px solid #00ff9c;border-radius:14px;background:#050c0a;box-shadow:0 0 50px rgba(0,255,156,.25)}
 .welcome-box h2{color:#00ff9c;margin:10px 0;line-height:1.2}.w-small{color:var(--muted);font-size:12px}.welcome-box .primary-button{margin-top:18px}
 @media(max-width:700px){.dm{grid-template-columns:1fr}.dm-list{border-right:0;border-bottom:1px solid var(--border)}}
+/* media, voice, explore, notifications */
+.attach-btn{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px dashed var(--border);border-radius:8px;color:#8fd9ad;cursor:pointer;font-size:13px}.attach-btn:hover{border-color:#00ff9c;color:#00ff9c}
+.post-media{margin:10px 0}.post-media img,.post-media video{width:100%;max-height:520px;object-fit:contain;border-radius:10px;background:#02060a;border:1px solid var(--border)}
+.dm-msg img,.dm-msg video{max-width:240px;border-radius:8px}.dm-msg audio{max-width:240px;height:36px}
+.icon-button.rec{background:#ff2e63;color:#fff;animation:pulse 1s infinite}@keyframes pulse{50%{opacity:.5}}
+.explore-list{display:grid;gap:10px;margin-top:14px}.explore-row{display:flex;align-items:center;gap:12px;padding:14px}.explore-row .suggestion-info{flex:1;min-width:0}.explore-row.unread{border-color:#00ff9c!important;box-shadow:0 0 14px rgba(0,255,156,.2)}
+.badge{margin-left:auto;background:#ff2e63;color:#fff;border-radius:99px;font-size:11px;padding:1px 7px}.badge.hidden{display:none}
+.nav-link{display:flex;align-items:center;gap:8px}

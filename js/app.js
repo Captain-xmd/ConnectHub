@@ -43,15 +43,37 @@
 
   let filter = "For you", following = new Set(), open = new Set();
 
+  // ---------- media upload ----------
+  const MAX_MB = { image: 5, video: 50, audio: 10 };
+  const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov", "audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/mpeg": "mp3", "audio/wav": "wav" };
+  async function upload(bucket, file, type) {
+    const ext = EXT[type], kind = type.split("/")[0];
+    if (!ext || !MAX_MB[kind]) throw new Error("This file type is not allowed (use JPG, PNG, WebP, GIF, MP4 or WebM).");
+    if (file.size > MAX_MB[kind] * 1048576) throw new Error("File too big (max " + MAX_MB[kind] + " MB for " + kind + "s).");
+    const path = uid + "/" + crypto.randomUUID() + "." + ext;
+    const { error } = await db.storage.from(bucket).upload(path, file, { contentType: type });
+    if (error) throw error;
+    return { path, kind };
+  }
+  let postFile = null;
+  $("postFile").addEventListener("change", (e) => { postFile = e.target.files[0] || null; $("postFileName").textContent = postFile ? "📎 " + postFile.name.slice(0, 24) : ""; });
+
   // composer
   $("postInput").addEventListener("input", (e) => ($("characterCount").textContent = e.target.value.length + " / 2000"));
   $("publishButton").addEventListener("click", async () => {
     const content = $("postInput").value.trim();
-    if (!content) return showToast("Please write something first.");
-    const { error } = await db.from("posts").insert({ user_id: uid, content });
-    if (error) return showToast("Could not post: " + error.message);
-    $("postInput").value = ""; $("characterCount").textContent = "0 / 2000";
-    showToast("Posted!"); loadPosts();
+    if (!content && !postFile) return showToast("Write something or attach a photo/video.");
+    const btn = $("publishButton"); btn.disabled = true; btn.textContent = "Posting...";
+    try {
+      const row = { user_id: uid, content: content || (postFile.type.startsWith("video") ? "🎬" : "📷") };
+      if (postFile) { const u = await upload("posts", postFile, postFile.type); row.media_url = db.storage.from("posts").getPublicUrl(u.path).data.publicUrl; row.media_type = u.kind; }
+      const { error } = await db.from("posts").insert(row);
+      if (error) throw error;
+      $("postInput").value = ""; $("characterCount").textContent = "0 / 2000";
+      postFile = null; $("postFile").value = ""; $("postFileName").textContent = "";
+      showToast("Posted!"); loadPosts();
+    } catch (e) { showToast("Could not post: " + e.message); }
+    finally { btn.disabled = false; btn.textContent = "+ Publish Post"; }
   });
 
   async function loadFollowing() {
@@ -75,6 +97,12 @@
     const sh = el("button", "action-button share-button", "↗ Share"); sh.dataset.act = "share";
     acts.append(like, cm, sh);
     art.append(head, renderBody(p.content));
+    if (p.media_url && p.media_url.startsWith(cfg.SUPABASE_URL + "/storage/v1/object/public/posts/")) {
+      const m = el("div", "post-media");
+      if (p.media_type === "video") { const v = el("video"); v.src = p.media_url; v.controls = true; v.preload = "metadata"; v.playsInline = true; m.append(v); }
+      else { const i = el("img"); i.src = p.media_url; i.loading = "lazy"; i.alt = "Photo"; m.append(i); }
+      art.append(m);
+    }
     const vid = tiktokId(p.content);
     if (vid) {
       const box = el("div", "video-embed"), f = el("iframe");
@@ -98,7 +126,7 @@
 
   async function loadPosts() {
     const { data, error } = await db.from("posts")
-      .select("id,content,created_at,user_id,profiles!posts_user_id_fkey(username,full_name),likes(user_id),comments(id,content,created_at,profiles!comments_user_id_fkey(username,full_name))")
+      .select("id,content,created_at,user_id,media_url,media_type,profiles!posts_user_id_fkey(username,full_name),likes(user_id),comments(id,content,created_at,profiles!comments_user_id_fkey(username,full_name))")
       .order("created_at", { ascending: false }).limit(50);
     if (error) return showToast("Could not load posts: " + error.message);
     let list = data;
@@ -176,11 +204,13 @@
     document.querySelectorAll('[data-me="avatar"]').forEach((x) => (x.textContent = nameOf(profile)[0].toUpperCase()));
     document.querySelectorAll('[data-me="name"]').forEach((x) => (x.textContent = nameOf(profile)));
   };
-  const VIEWS = ["home", "messages", "profile", "settings"];
+  const VIEWS = ["home", "explore", "notifications", "messages", "profile", "settings"];
   function show(v) {
     VIEWS.forEach((x) => $("view-" + x).classList.toggle("hidden", x !== v));
     document.querySelectorAll(".nav-link[data-view]").forEach((a) => a.classList.toggle("active", a.dataset.view === v));
     if (v === "messages") loadMessages();
+    if (v === "explore") loadExplore();
+    if (v === "notifications") loadNotifications();
     if (v === "profile") loadProfileView();
     if (v === "settings") { $("setName").value = profile.full_name || ""; $("setBio").value = profile.bio || ""; }
   }
@@ -212,7 +242,7 @@
   });
 
   // ---------- private messages ----------
-  let chats = new Map(), active = null;
+  let chats = new Map(), active = null, signed = new Map();
   async function loadMessages() {
     const { data, error } = await db.from("messages").select("*").order("created_at", { ascending: true }).limit(500);
     if (error) return showToast("Messages: " + error.message);
@@ -225,6 +255,9 @@
       const { data: ps } = await db.from("profiles").select("id,username,full_name").in("id", [...ids]);
       (ps || []).forEach((p) => { if (!chats.has(p.id)) chats.set(p.id, { msgs: [] }); chats.get(p.id).p = p; });
     }
+    signed = new Map();
+    const paths = data.filter((m) => m.media_path).map((m) => m.media_path);
+    if (paths.length) { const { data: sg } = await db.storage.from("dm").createSignedUrls(paths, 3600); (sg || []).forEach((x) => x.signedUrl && signed.set(x.path, x.signedUrl)); }
     const { data: all } = await db.from("profiles").select("id,username,full_name").neq("id", uid).limit(100);
     $("dmPick").replaceChildren(new Option("+ New message...", ""), ...(all || []).map((p) => new Option(nameOf(p) + " (@" + p.username + ")", p.id)));
     renderChats();
@@ -237,9 +270,12 @@
       b.onclick = () => { active = id; renderChats(); }; return b;
     }));
     const c = chats.get(active);
-    $("dmInput").disabled = $("dmSend").disabled = !c;
+    $("dmInput").disabled = $("dmSend").disabled = $("dmMic").disabled = !c;
     $("dmHead").textContent = c?.p ? "@" + c.p.username : "Pick a conversation";
-    $("dmMsgs").replaceChildren(...(c ? c.msgs : []).map((m) => { const d = el("div", "dm-msg " + (m.sender_id === uid ? "mine" : "theirs")); d.append(el("span", "", m.content), el("small", "", ago(m.created_at))); return d; }));
+    $("dmMsgs").replaceChildren(...(c ? c.msgs : []).map((m) => { const d = el("div", "dm-msg " + (m.sender_id === uid ? "mine" : "theirs")); const url = m.media_path && signed.get(m.media_path);
+      if (url) { const k = m.media_type === "video" ? "video" : m.media_type === "audio" ? "audio" : "img"; const x = el(k); x.src = url; if (k !== "img") x.controls = true; else x.alt = "Photo"; d.append(x); }
+      else if (m.media_path) d.append(el("span", "", m.content)); else d.append(el("span", "", m.content));
+      d.append(el("small", "", ago(m.created_at))); return d; }));
     $("dmMsgs").scrollTop = $("dmMsgs").scrollHeight;
   }
   $("dmPick").addEventListener("change", (e) => { if (e.target.value) { active = e.target.value; loadMessages(); } });
@@ -253,6 +289,96 @@
   $("dmInput").addEventListener("keydown", (e) => { if (e.key === "Enter") sendDm(); });
   db.channel("dm-" + uid).on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: "recipient_id=eq." + uid },
     () => { showToast("💬 New private message"); if (!$("view-messages").classList.contains("hidden")) loadMessages(); }).subscribe();
+
+  // ---------- DM media + voice notes ----------
+  async function sendDmMedia(file, type) {
+    if (!active) return showToast("Pick a conversation first.");
+    try {
+      const u = await upload("dm", file, type);
+      const content = u.kind === "audio" ? "🎤 Voice note" : u.kind === "video" ? "🎬 Video" : "📷 Photo";
+      const { error } = await db.from("messages").insert({ sender_id: uid, recipient_id: active, content, media_path: u.path, media_type: u.kind });
+      if (error) throw error;
+      loadMessages();
+    } catch (e) { showToast(e.message); }
+  }
+  $("dmFile").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) sendDmMedia(f, f.type); });
+  let rec = null;
+  $("dmMic").addEventListener("click", async () => {
+    if (rec) { rec.stop(); return; }
+    if (!active) return showToast("Pick a conversation first.");
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") return showToast("Voice notes need HTTPS and a modern browser.");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const type = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "audio/mp4", chunks = [];
+      rec = new MediaRecorder(stream, { mimeType: type });
+      rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      rec.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop()); rec = null;
+        $("dmMic").classList.remove("rec"); $("dmMic").textContent = "🎤";
+        const blob = new Blob(chunks, { type }); if (blob.size) sendDmMedia(blob, type);
+      };
+      rec.start(); $("dmMic").classList.add("rec"); $("dmMic").textContent = "⏹";
+      setTimeout(() => rec && rec.state === "recording" && rec.stop(), 120000);
+    } catch { showToast("Microphone access was blocked."); }
+  });
+
+  // ---------- explore ----------
+  let exploreTimer;
+  $("exploreQ").addEventListener("input", () => { clearTimeout(exploreTimer); exploreTimer = setTimeout(loadExplore, 250); });
+  async function loadExplore() {
+    const q = $("exploreQ").value.trim().replace(/[^\p{L}\p{N}_ .-]/gu, "");
+    let req = db.from("profiles").select("id,username,full_name,bio").neq("id", uid).limit(30);
+    if (q) req = req.or("username.ilike.%" + q + "%,full_name.ilike.%" + q + "%");
+    const { data, error } = await req;
+    if (error) return showToast(error.message);
+    $("exploreList").replaceChildren(...(data || []).map((p) => {
+      const row = el("div", "card explore-row"), info = el("div", "suggestion-info");
+      info.append(el("strong", "", nameOf(p)), el("small", "", "@" + p.username + (p.bio ? " · " + p.bio : "")));
+      const f = el("button", "follow-button" + (following.has(p.id) ? " following" : ""), following.has(p.id) ? "Following" : "Follow");
+      f.onclick = async () => {
+        const on = !f.classList.contains("following");
+        const { error: er } = on ? await db.from("follows").insert({ follower_id: uid, following_id: p.id }) : await db.from("follows").delete().match({ follower_id: uid, following_id: p.id });
+        if (er) return showToast(er.message);
+        f.classList.toggle("following", on); f.textContent = on ? "Following" : "Follow"; on ? following.add(p.id) : following.delete(p.id);
+      };
+      const m = el("button", "follow-button", "Message"); m.onclick = () => { active = p.id; show("messages"); };
+      row.append(avatar(p), info, f, m); return row;
+    }));
+    if (!data || !data.length) $("exploreList").replaceChildren(el("p", "empty-state", "No developers found."));
+  }
+
+  // ---------- notifications ----------
+  const seenKey = "ch_notif_seen_" + uid;
+  const getSeen = () => { try { return Number(localStorage.getItem(seenKey)) || 0; } catch { return 0; } };
+  const setSeen = () => { try { localStorage.setItem(seenKey, String(Date.now())); } catch { /* ignore */ } };
+  async function fetchNotifs() {
+    const [c, l, f] = await Promise.all([
+      db.from("comments").select("created_at,content,profiles!comments_user_id_fkey(username),posts!inner(user_id)").eq("posts.user_id", uid).neq("user_id", uid).order("created_at", { ascending: false }).limit(20),
+      db.from("likes").select("created_at,profiles!likes_user_id_fkey(username),posts!inner(user_id,content)").eq("posts.user_id", uid).neq("user_id", uid).order("created_at", { ascending: false }).limit(20),
+      db.from("follows").select("created_at,profiles!follows_follower_id_fkey(username)").eq("following_id", uid).order("created_at", { ascending: false }).limit(20),
+    ]);
+    const who = (x) => "@" + (x.profiles?.username || "someone");
+    return [
+      ...(c.data || []).map((x) => ({ t: x.created_at, icon: "💬", text: who(x) + " commented: " + x.content.slice(0, 60) })),
+      ...(l.data || []).map((x) => ({ t: x.created_at, icon: "♥", text: who(x) + " liked your post: " + x.posts.content.slice(0, 40) })),
+      ...(f.data || []).map((x) => ({ t: x.created_at, icon: "👤", text: who(x) + " started following you" })),
+    ].filter((n) => n.t).sort((a, b) => new Date(b.t) - new Date(a.t)).slice(0, 30);
+  }
+  async function loadNotifications() {
+    const items = await fetchNotifs(), seen = getSeen();
+    $("notifList").replaceChildren(...(items.length ? items.map((n) => {
+      const r = el("div", "card explore-row" + (new Date(n.t) > seen ? " unread" : ""));
+      const i = el("div", "suggestion-info"); i.append(el("strong", "", n.icon + " " + n.text), el("small", "", ago(n.t)));
+      r.append(i); return r;
+    }) : [el("p", "empty-state", "Nothing yet. Post something and invite friends!")]));
+    setSeen(); $("notifBadge").classList.add("hidden");
+  }
+  async function updateBadge() {
+    if (!localStorage.getItem(seenKey)) return setSeen();
+    const n = (await fetchNotifs()).filter((x) => new Date(x.t) > getSeen()).length;
+    $("notifBadge").textContent = n; $("notifBadge").classList.toggle("hidden", !n);
+  }
+  try { updateBadge(); } catch { /* ignore */ }
 
   // ---------- welcome screen (first visit on this browser) ----------
   try {
