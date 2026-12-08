@@ -7,7 +7,13 @@
   const showToast = (m) => { toast.textContent = m; toast.classList.add("show"); clearTimeout(showToast.t); showToast.t = setTimeout(() => toast.classList.remove("show"), 2500); };
   const COLORS = ["", "purple", "orange", "green"];
   const nameOf = (p) => (p && (p.full_name || p.username)) || "Unknown";
-  const avatar = (p, extra) => { const a = el("div", "avatar " + COLORS[(nameOf(p).charCodeAt(0) || 0) % 4] + (extra || ""), nameOf(p)[0].toUpperCase()); return a; };
+  const AV_PREFIX = cfg.SUPABASE_URL + "/storage/v1/object/public/avatars/";
+  function setAv(node, p) {
+    const u = p && p.avatar_url;
+    if (u && u.startsWith(AV_PREFIX) && !/["'()\\\s]/.test(u)) { node.style.backgroundImage = 'url("' + u + '")'; node.style.backgroundSize = "cover"; node.style.backgroundPosition = "center"; node.textContent = ""; }
+    else { node.style.backgroundImage = ""; node.textContent = nameOf(p)[0].toUpperCase(); }
+  }
+  const avatar = (p, extra) => { const a = el("div", "avatar " + COLORS[(nameOf(p).charCodeAt(0) || 0) % 4] + (extra || "")); setAv(a, p); return a; };
   const ago = (d) => { const s = (Date.now() - new Date(d)) / 1000; return s < 60 ? "just now" : s < 3600 ? Math.floor(s / 60) + " min ago" : s < 86400 ? Math.floor(s / 3600) + " h ago" : Math.floor(s / 86400) + " d ago"; };
 
   const TIKTOK = /https?:\/\/(?:www\.)?tiktok\.com\/@[\w.\-]+\/video\/(\d{8,25})/i;
@@ -126,7 +132,7 @@
 
   async function loadPosts() {
     const { data, error } = await db.from("posts")
-      .select("id,content,created_at,user_id,media_url,media_type,profiles!posts_user_id_fkey(username,full_name),likes(user_id),comments(id,content,created_at,profiles!comments_user_id_fkey(username,full_name))")
+      .select("id,content,created_at,user_id,media_url,media_type,profiles!posts_user_id_fkey(username,full_name,avatar_url),likes(user_id),comments(id,content,created_at,profiles!comments_user_id_fkey(username,full_name))")
       .order("created_at", { ascending: false }).limit(50);
     if (error) return showToast("Could not load posts: " + error.message);
     let list = data;
@@ -180,7 +186,7 @@
   }));
 
   async function loadSuggestions() {
-    const { data } = await db.from("profiles").select("id,username,full_name").neq("id", uid).limit(30);
+    const { data } = await db.from("profiles").select("id,username,full_name,avatar_url").neq("id", uid).limit(30);
     const box = $("suggestions");
     const people = (data || []).filter((p) => !following.has(p.id)).slice(0, 5);
     box.replaceChildren(...(people.length ? people : [null]).map((p) => {
@@ -201,9 +207,11 @@
 
   // ---------- views, profile, settings ----------
   const paintMe = () => {
-    document.querySelectorAll('[data-me="avatar"]').forEach((x) => (x.textContent = nameOf(profile)[0].toUpperCase()));
+    document.querySelectorAll('[data-me="avatar"]').forEach((x) => setAv(x, profile));
     document.querySelectorAll('[data-me="name"]').forEach((x) => (x.textContent = nameOf(profile)));
+    setAv($("setAvatar"), profile);
   };
+  paintMe();
   const VIEWS = ["home", "explore", "notifications", "messages", "profile", "settings"];
   function show(v) {
     VIEWS.forEach((x) => $("view-" + x).classList.toggle("hidden", x !== v));
@@ -252,13 +260,13 @@
       if (!chats.has(o)) chats.set(o, { msgs: [] }); chats.get(o).msgs.push(m);
     });
     if (ids.size) {
-      const { data: ps } = await db.from("profiles").select("id,username,full_name").in("id", [...ids]);
+      const { data: ps } = await db.from("profiles").select("id,username,full_name,avatar_url").in("id", [...ids]);
       (ps || []).forEach((p) => { if (!chats.has(p.id)) chats.set(p.id, { msgs: [] }); chats.get(p.id).p = p; });
     }
     signed = new Map();
     const paths = data.filter((m) => m.media_path).map((m) => m.media_path);
     if (paths.length) { const { data: sg } = await db.storage.from("dm").createSignedUrls(paths, 3600); (sg || []).forEach((x) => x.signedUrl && signed.set(x.path, x.signedUrl)); }
-    const { data: all } = await db.from("profiles").select("id,username,full_name").neq("id", uid).limit(100);
+    const { data: all } = await db.from("profiles").select("id,username,full_name,avatar_url").neq("id", uid).limit(100);
     $("dmPick").replaceChildren(new Option("+ New message...", ""), ...(all || []).map((p) => new Option(nameOf(p) + " (@" + p.username + ")", p.id)));
     renderChats();
   }
@@ -327,7 +335,7 @@
   $("exploreQ").addEventListener("input", () => { clearTimeout(exploreTimer); exploreTimer = setTimeout(loadExplore, 250); });
   async function loadExplore() {
     const q = $("exploreQ").value.trim().replace(/[^\p{L}\p{N}_ .-]/gu, "");
-    let req = db.from("profiles").select("id,username,full_name,bio").neq("id", uid).limit(30);
+    let req = db.from("profiles").select("id,username,full_name,bio,avatar_url").neq("id", uid).limit(30);
     if (q) req = req.or("username.ilike.%" + q + "%,full_name.ilike.%" + q + "%");
     const { data, error } = await req;
     if (error) return showToast(error.message);
@@ -379,6 +387,83 @@
     $("notifBadge").textContent = n; $("notifBadge").classList.toggle("hidden", !n);
   }
   try { updateBadge(); } catch { /* ignore */ }
+
+  // ---------- profile picture ----------
+  $("avatarFile").addEventListener("change", async (e) => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    try {
+      if (!f.type.startsWith("image/")) throw new Error("Please choose an image.");
+      const u = await upload("avatars", f, f.type);
+      const url = db.storage.from("avatars").getPublicUrl(u.path).data.publicUrl;
+      const { error } = await db.from("profiles").update({ avatar_url: url }).eq("id", uid);
+      if (error) throw error;
+      profile.avatar_url = url; paintMe(); showToast("Profile picture updated.");
+    } catch (er) { showToast(er.message); }
+  });
+
+  // ---------- statuses (disappear after 24 hours) ----------
+  let statusGroups = [], sv = { g: 0, i: 0, timer: null }, stFile = null;
+  async function loadStatuses() {
+    const since = new Date(Date.now() - 864e5).toISOString();
+    const { data, error } = await db.from("statuses").select("id,user_id,content,media_url,media_type,created_at,profiles!statuses_user_id_fkey(username,full_name,avatar_url)").gte("created_at", since).order("created_at", { ascending: true });
+    if (error) return;
+    const map = new Map();
+    data.forEach((s) => { if (!map.has(s.user_id)) map.set(s.user_id, { p: s.profiles, uid: s.user_id, items: [] }); map.get(s.user_id).items.push(s); });
+    statusGroups = [...map.values()].sort((a, b) => (b.uid === uid) - (a.uid === uid) || new Date(b.items.at(-1).created_at) - new Date(a.items.at(-1).created_at));
+    const add = el("button", "st-bubble"); add.type = "button";
+    const av = avatar(profile); av.append(el("b", "st-plus", "+")); add.append(av, el("span", "", "Add status"));
+    add.onclick = () => $("statusNew").classList.remove("hidden");
+    $("statusBar").replaceChildren(add, ...statusGroups.map((g, gi) => {
+      const b = el("button", "st-bubble ring"); b.type = "button";
+      b.append(avatar(g.p || {}), el("span", "", g.uid === uid ? "You" : nameOf(g.p).split(" ")[0]));
+      b.onclick = () => openStatus(gi); return b;
+    }));
+  }
+  const openStatus = (gi) => { sv.g = gi; sv.i = 0; $("statusView").classList.remove("hidden"); showStatus(); };
+  const closeStatus = () => { clearTimeout(sv.timer); $("statusView").classList.add("hidden"); $("stBody").replaceChildren(); };
+  function showStatus() {
+    clearTimeout(sv.timer);
+    const g = statusGroups[sv.g]; if (!g) return closeStatus();
+    const s = g.items[sv.i], body = $("stBody");
+    $("stWho").textContent = (g.uid === uid ? "You" : nameOf(g.p)) + " · " + ago(s.created_at);
+    $("stBars").replaceChildren(...g.items.map((_, k) => el("i", k <= sv.i ? "on" : "")));
+    $("stDel").classList.toggle("hidden", g.uid !== uid);
+    body.replaceChildren();
+    const ok = s.media_url && s.media_url.startsWith(cfg.SUPABASE_URL + "/storage/v1/object/public/posts/");
+    body.className = "st-body" + (ok ? "" : " textonly");
+    if (ok && s.media_type === "video") { const v = el("video"); v.src = s.media_url; v.autoplay = true; v.controls = true; v.playsInline = true; v.onended = nextStatus; body.append(v); }
+    else { if (ok) { const i = el("img"); i.src = s.media_url; i.alt = "Status"; body.append(i); } sv.timer = setTimeout(nextStatus, 5000); }
+    if (s.content) body.append(el("p", "st-text", s.content));
+  }
+  function nextStatus() {
+    const g = statusGroups[sv.g];
+    if (sv.i < g.items.length - 1) sv.i++; else if (sv.g < statusGroups.length - 1) { sv.g++; sv.i = 0; } else return closeStatus();
+    showStatus();
+  }
+  function prevStatus() { if (sv.i > 0) sv.i--; else if (sv.g > 0) { sv.g--; sv.i = statusGroups[sv.g].items.length - 1; } showStatus(); }
+  $("stNext").onclick = nextStatus; $("stPrev").onclick = prevStatus; $("stClose").onclick = closeStatus;
+  $("stDel").onclick = async () => {
+    const s = statusGroups[sv.g].items[sv.i]; if (!confirm("Delete this status?")) return;
+    const { error } = await db.from("statuses").delete().eq("id", s.id);
+    if (error) return showToast(error.message);
+    closeStatus(); loadStatuses(); showToast("Status deleted.");
+  };
+  $("stFile").addEventListener("change", (e) => { stFile = e.target.files[0] || null; $("stFileName").textContent = stFile ? "📎 " + stFile.name.slice(0, 22) : ""; });
+  $("stCancel").onclick = () => $("statusNew").classList.add("hidden");
+  $("stPost").onclick = async () => {
+    const content = $("stText").value.trim();
+    if (!content && !stFile) return showToast("Write something or attach a photo/video.");
+    const btn = $("stPost"); btn.disabled = true;
+    try {
+      const row = { user_id: uid, content };
+      if (stFile) { const u = await upload("posts", stFile, stFile.type); row.media_url = db.storage.from("posts").getPublicUrl(u.path).data.publicUrl; row.media_type = u.kind; }
+      const { error } = await db.from("statuses").insert(row); if (error) throw error;
+      $("stText").value = ""; stFile = null; $("stFile").value = ""; $("stFileName").textContent = "";
+      $("statusNew").classList.add("hidden"); showToast("Status posted for 24 hours."); loadStatuses();
+    } catch (e) { showToast("Could not post status: " + e.message); }
+    finally { btn.disabled = false; }
+  };
+  loadStatuses();
 
   // ---------- welcome screen (first visit on this browser) ----------
   try {

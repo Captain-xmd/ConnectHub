@@ -83,6 +83,8 @@
 <span class="online-status">● Community online</span>
 </div>
 
+<div id="statusBar" class="status-bar"></div>
+
 <!-- POST COMPOSER -->
 <section class="card composer">
 <div class="composer-top">
@@ -141,6 +143,7 @@
 <section id="view-settings" class="view hidden">
 <div class="page-heading"><div><h1>&gt; settings</h1><p>Edit your profile and password.</p></div></div>
 <div class="card settings-card">
+<div class="avatar-row"><div id="setAvatar" class="avatar large">?</div><label class="attach-btn">📷 Change profile picture<input type="file" id="avatarFile" accept="image/*" hidden></label></div>
 <label>&gt; full_name<input id="setName" maxlength="60"></label>
 <label>&gt; bio (max 160)<textarea id="setBio" maxlength="160" rows="3"></textarea></label>
 <button id="saveProfile" class="primary-button">Save profile</button>
@@ -158,6 +161,20 @@
 <div class="dm-send"><label class="attach-btn">📎<input type="file" id="dmFile" accept="image/*,video/*" hidden></label><button id="dmMic" class="icon-button" type="button" disabled title="Record a voice note">🎤</button><input id="dmInput" maxlength="1000" placeholder="Type a private message..." disabled><button id="dmSend" class="primary-button" disabled>Send</button></div></div>
 </div>
 </section>
+
+<div id="statusNew" class="welcome hidden"><div class="welcome-box">
+<h2>&gt; new_status</h2>
+<textarea id="stText" maxlength="200" rows="3" placeholder="What's your status? It disappears after 24 hours."></textarea>
+<label class="attach-btn">📎 Photo / Video<input type="file" id="stFile" accept="image/*,video/*" hidden></label> <span id="stFileName" class="muted"></span>
+<div class="st-actions"><button id="stCancel" class="follow-button" type="button">Cancel</button><button id="stPost" class="primary-button" type="button">Post status</button></div>
+</div></div>
+
+<div id="statusView" class="welcome hidden"><div class="st-view">
+<div id="stBars" class="st-bars"></div>
+<div class="st-head"><span id="stWho"></span><span><button id="stDel" class="follow-button hidden" type="button">Delete</button> <button id="stClose" class="follow-button" type="button">✕</button></span></div>
+<div id="stBody" class="st-body"></div>
+<div class="st-nav"><button id="stPrev" type="button">‹</button><button id="stNext" type="button">›</button></div>
+</div></div>
 
 <div id="welcome" class="welcome hidden"><div class="welcome-box">
 <p class="w-small">&gt; access granted</p>
