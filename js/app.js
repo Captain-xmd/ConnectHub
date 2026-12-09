@@ -67,27 +67,6 @@
   if (!session) return location.replace("login.html");
   const uid = session.user.id;
 
-  // ---------- single-tab session ----------
-  // Only one tab/window (including the installed app) may run ConnectHub at a time. The newest one wins;
-  // older ones show a "use here" screen. Tabs talk through localStorage "storage" events.
-  const TAB_KEY = "ch_active_tab", tabId = crypto.randomUUID();
-  let tabActive = true, myTs = 0;
-  const claimTab = () => { myTs = Date.now(); try { localStorage.setItem(TAB_KEY, tabId + "|" + myTs); } catch { /* storage blocked: no limit */ } };
-  const otherIsNewer = (v) => {
-    if (!v) return false;
-    const [id, ts] = v.split("|");
-    return id !== tabId && (Number(ts) > myTs || (Number(ts) === myTs && id > tabId));   // ties broken by id so two tabs never both give up
-  };
-  function giveUpTab() {
-    if (!tabActive) return; tabActive = false;
-    try { db.removeAllChannels(); } catch { /* ignore */ }
-    document.querySelectorAll("video,audio").forEach((m) => m.pause());
-    $("otherTab").classList.remove("hidden");
-  }
-  addEventListener("storage", (e) => { if (e.key === TAB_KEY && otherIsNewer(e.newValue)) giveUpTab(); });
-  document.addEventListener("visibilitychange", () => { if (document.hidden || !tabActive) return; try { if (otherIsNewer(localStorage.getItem(TAB_KEY))) giveUpTab(); } catch { /* ignore */ } });
-  $("otherTabUse").onclick = () => { claimTab(); location.reload(); };
-  claimTab();
 
   const { data: me } = await db.from("profiles").select("*").eq("id", uid).maybeSingle();
   const profile = me || { username: session.user.email.split("@")[0], full_name: "" };
@@ -973,7 +952,7 @@
   }
   $("showOnline").checked = showMeOnline();
   $("showOnline").addEventListener("change", (e) => { try { localStorage.setItem(ONLINE_KEY, e.target.checked ? "1" : "0"); } catch { /* ignore */ } trackMe(); renderOnline(); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && tabActive) trackMe(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) trackMe(); });
   startPresence();
 
   // ---------- admin link + banned notice (needs schema_v6.sql) ----------

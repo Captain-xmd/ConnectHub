@@ -32,8 +32,8 @@ Run `supabase/schema_v6.sql` once in the SQL Editor (after v5).
 ## Feature pack (v7): edit and delete messages
 Run `supabase/schema_v7.sql` once (after v6). In Messages, hover your own message (always visible on touch screens) for ✎ edit (text only) and 🗑 delete. Edits show "edited"; deleting removes the message, and any photo/video/voice file, for both people. A database trigger makes sure recipients can still only mark messages read, never rewrite them.
 
-## Single-tab session
-ConnectHub runs in one tab or window at a time (browser tab or installed app). Opening it somewhere new locks the older one behind a "use here" screen. No database changes needed.
+## Multiple tabs and devices
+ConnectHub no longer locks to one tab. You can stay signed in on several tabs, windows and devices at once. Note: a browser keeps one login per site, so to use two different accounts at the same time, use a second browser, a private window, or another device.
 
 ## Google sign-in
 1. Google Cloud Console -> APIs & Services -> Credentials -> Create OAuth client ID (Web application). Add Authorized redirect URI `https://YOUR-PROJECT-REF.supabase.co/auth/v1/callback` and your site as an Authorized JavaScript origin.

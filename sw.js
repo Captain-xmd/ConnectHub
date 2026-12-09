@@ -3,7 +3,7 @@
 // - App shell (HTML/CSS/JS/icons) is cached so the app opens instantly and works offline.
 // - Supabase calls and other cross-origin requests are NEVER cached (live data, auth, private files).
 // Bump VERSION whenever you want every user to pick up new files immediately.
-const VERSION = "v9";
+const VERSION = "v10";
 const CACHE = "connecthub-" + VERSION;
 const SHELL = [
   "./", "index.html", "login.html", "reset.html", "terms.html", "privacy.html", "offline.html",
