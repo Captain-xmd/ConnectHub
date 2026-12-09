@@ -129,3 +129,24 @@
 .list-box{width:min(440px,100%);text-align:left}
 .list-body{max-height:55vh;overflow:auto;margin:10px 0}
 .list-body .suggestion{padding:8px 0}
+
+
+/* ---------- tap a post to open it ---------- */
+.posts-container .post{cursor:pointer;transition:border-color .15s}
+.posts-container .post:hover{border-color:#00ff9c66}
+#postDetail .post{cursor:default}
+#postDetail .post:hover{border-color:inherit}
+
+/* ---------- online presence ---------- */
+.avatar.has-dot{position:relative}
+.online-dot{position:absolute;right:-2px;bottom:-2px;width:11px;height:11px;border-radius:50%;background:#00ff9c;border:2px solid var(--bg,#05080a);box-shadow:0 0 8px rgba(0,255,156,.7);font-style:normal}
+.online-num{color:var(--muted);font-weight:400;font-size:13px}
+.online-card #onlineList{display:grid;gap:4px}
+.online-row{padding:6px 0}
+.online-tag{display:inline-block;margin:0 0 8px;color:#00ff9c;font-size:13px}
+.agree-row{display:flex;align-items:center;gap:8px;font-size:14px}
+.agree-row input{width:auto;margin:0}
+.online-strip{display:flex;align-items:center;gap:12px;overflow-x:auto;padding:8px 2px 12px;margin-bottom:6px;scrollbar-width:thin}
+.online-strip-label{color:#00ff9c;font-size:12px;white-space:nowrap;flex-shrink:0}
+.online-strip .st-bubble .avatar{width:44px;height:44px;font-size:17px}
+@media (min-width:1101px){.online-strip{display:none}}   /* the sidebar card shows it on wide screens */

@@ -91,10 +91,12 @@
 <h1>&gt; dev_feed</h1>
 <p>Code, projects and ideas from developers near you.</p>
 </div>
-<span class="online-status">● Community online</span>
+<span class="online-status" id="onlineCount">● Community online</span>
 </div>
 
 <div id="statusBar" class="status-bar"></div>
+
+<div id="onlineStrip" class="online-strip hidden" aria-label="People online now"></div>
 
 <!-- POST COMPOSER -->
 <section class="card composer">
@@ -151,6 +153,11 @@
 <div id="profileBox" class="card profile-box"></div>
 </section>
 
+<section id="view-post" class="view hidden">
+<div class="page-heading"><div><h1>&gt; post</h1><p><button id="postBack" class="follow-button" type="button">&larr; Back</button></p></div></div>
+<section id="postDetail" class="posts-container" aria-live="polite"></section>
+</section>
+
 <section id="view-user" class="view hidden">
 <div class="page-heading"><div><h1>&gt; user_profile</h1><p><button id="userBack" class="follow-button" type="button">&larr; Back</button></p></div></div>
 <div id="userBox" class="card profile-box"></div>
@@ -173,6 +180,9 @@
 <p class="muted"><small>Get an alert for new messages, mentions and followers, even when ConnectHub is closed.</small></p>
 <button id="pushToggle" class="follow-button" type="button">🔔 Turn on push notifications</button>
 <p class="muted"><small id="pushNote"></small></p>
+<hr>
+<h3 class="set-h">&gt; online_status</h3>
+<label class="agree-row"><input type="checkbox" id="showOnline" checked> Show others when I am online</label>
 <hr>
 <h3 class="set-h">&gt; blocked_users</h3>
 <div id="blockedList"><small>Loading...</small></div>
@@ -236,6 +246,11 @@
 
 <!-- RIGHT SIDEBAR -->
 <aside class="right-sidebar">
+
+<section class="card side-card online-card">
+<h3>Online now <span id="onlineNum" class="online-num"></span></h3>
+<div id="onlineList"><small>Connecting...</small></div>
+</section>
 
 <section class="card side-card">
 <h3>Who to follow</h3>

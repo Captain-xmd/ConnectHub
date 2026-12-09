@@ -216,6 +216,7 @@
     if (filter === "Popular") list = [...list].sort((a, b) => b.likes.length - a.likes.length);
     posts.replaceChildren(...list.map(renderPost));
     if (viewUser && !$("view-user").classList.contains("hidden")) loadUserPosts();
+    if (curView === "post") loadPostDetail();
     applySearch();
   }
 
@@ -255,7 +256,7 @@
     } else if (act === "delete") {
       if (!confirm("Delete this post?")) return;
       const { error } = await db.from("posts").delete().eq("id", id);
-      if (error) return showToast(error.message); showToast("Post deleted."); loadPosts(); loadTrends();
+      if (error) return showToast(error.message); showToast("Post deleted."); if (curView === "post") goBack(); loadPosts(); loadTrends();
     } else if (act === "report") { openReport({ user: art.dataset.uid, post: id });
     } else if (act === "reportc") { openReport({ user: b.dataset.uid, comment: Number(b.dataset.cid) });
     } else if (act === "block") { blockUser(art.dataset.uid, art.dataset.uname);
@@ -266,6 +267,48 @@
   }
   posts.addEventListener("click", onPostClick);
   $("userPosts").addEventListener("click", onPostClick);
+  $("postDetail").addEventListener("click", onPostClick);
+
+  // ---------- tap a post to open it ----------
+  const INTERACTIVE = "a,button,input,textarea,select,video,audio,iframe,label,.code-block,.comment-area,.post-edit,.comment-edit";
+  function onPostOpen(e) {
+    const art = e.target.closest(".post");
+    if (!art || e.target.closest(INTERACTIVE)) return;
+    if (window.getSelection && String(window.getSelection()).length) return;   // user is selecting text
+    openPost(Number(art.dataset.id));
+  }
+  posts.addEventListener("click", onPostOpen);
+  $("userPosts").addEventListener("click", onPostOpen);
+
+  let backTo = "home", openPostId = null;
+  async function openPost(id) {
+    if (!id) return;
+    if (curView !== "post") backTo = curView;
+    openPostId = id; open.add(id);
+    show("post");
+    history.replaceState(null, "", "#post-" + id);
+    window.scrollTo({ top: 0 });
+    $("postDetail").replaceChildren(el("small", "muted", "Loading..."));
+    await loadPostDetail();
+  }
+  async function loadPostDetail() {
+    const id = openPostId; if (!id) return;
+    const { data, error } = await db.from("posts").select(POST_SEL).eq("id", id).maybeSingle();
+    if (id !== openPostId) return;
+    if (error) return showToast("Could not load post: " + error.message);
+    if (!data || blocked.has(data.user_id)) { $("postDetail").replaceChildren(el("p", "empty-state", "This post is no longer available.")); return; }
+    data.comments = data.comments.filter((c) => !blocked.has(c.user_id));
+    $("postDetail").replaceChildren(renderPost(data));
+  }
+  function goBack() {
+    openPostId = null;
+    const to = backTo === "user" && !viewUser ? "home" : backTo;
+    show(to);
+    if (to === "user" && viewUser) history.replaceState(null, "", "#@" + viewUser.username);
+    window.scrollTo({ top: 0 });
+  }
+  $("postBack").onclick = goBack;
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && curView === "post" && !e.target.closest("input,textarea")) goBack(); });
 
   document.querySelectorAll(".filter-button").forEach((b) => b.addEventListener("click", () => {
     document.querySelectorAll(".filter-button").forEach((x) => x.classList.remove("selected"));
@@ -299,9 +342,11 @@
     setAv($("setAvatar"), profile);
   };
   paintMe();
-  const VIEWS = ["home", "explore", "notifications", "messages", "profile", "user", "settings"];
+  const VIEWS = ["home", "explore", "notifications", "messages", "profile", "user", "post", "settings"];
+  let curView = "home";
   function show(v) {
-    if (v !== "user" && location.hash) history.replaceState(null, "", location.pathname + location.search);
+    if (v !== "user" && v !== "post" && location.hash) history.replaceState(null, "", location.pathname + location.search);
+    curView = v;
     VIEWS.forEach((x) => $("view-" + x).classList.toggle("hidden", x !== v));
     document.querySelectorAll(".nav-link[data-view]").forEach((a) => a.classList.toggle("active", a.dataset.view === v));
     if (v === "messages") loadMessages();
@@ -367,7 +412,7 @@
     }));
     const c = chats.get(active);
     $("dmInput").disabled = $("dmSend").disabled = $("dmMic").disabled = !c;
-    $("dmHeadName").textContent = c?.p ? "@" + c.p.username : "Pick a conversation";
+    $("dmHeadName").textContent = c?.p ? "@" + c.p.username + (isOnline(active) ? " · ● online" : "") : "Pick a conversation";
     $("dmHeadActions").classList.toggle("hidden", !c?.p);
     $("dmMsgs").replaceChildren(...(c ? c.msgs : []).map((m) => { const d = el("div", "dm-msg " + (m.sender_id === uid ? "mine" : "theirs")); const url = m.media_path && signed.get(m.media_path);
       if (url) { const k = m.media_type === "video" ? "video" : m.media_type === "audio" ? "audio" : "img"; const x = el(k); x.src = url; if (k !== "img") x.controls = true; else x.alt = "Photo"; d.append(x); }
@@ -868,7 +913,7 @@
         btn("⚑ Report", () => openReport({ user: p.id })),
         btn("⛔ Block", async () => { await blockUser(p.id, p.username); if (blocked.has(p.id)) show("home"); }));
     }
-    $("userBox").replaceChildren(avatar(p, " large"), el("h2", "", nameOf(p)), el("p", "muted", "@" + p.username),
+    $("userBox").replaceChildren(avatar(p, " large"), el("h2", "", nameOf(p)), el("p", "muted", "@" + p.username), el("span", "online-tag" + (isOnline(p.id) ? "" : " hidden"), "● online now"),
       el("p", "bio", p.bio || "No bio yet."), stats, actions, el("small", "", "Joined " + new Date(p.created_at || Date.now()).toLocaleDateString()));
   }
   async function loadUserPosts() {
@@ -882,6 +927,55 @@
   }
   $("userBack").onclick = () => show("home");
 
+
+  // ---------- who is online (Supabase Realtime Presence, no database changes needed) ----------
+  const ONLINE_KEY = "ch_show_online_" + uid;
+  const showMeOnline = () => { try { return localStorage.getItem(ONLINE_KEY) !== "0"; } catch { return true; } };
+  let onlineMap = new Map(), presCh = null;
+  const isOnline = (id) => id === uid ? showMeOnline() : onlineMap.has(id);
+  function renderOnline() {
+    const list = [...onlineMap.values()].filter((p) => p.id !== uid && !blocked.has(p.id)).sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+    const total = list.length + (showMeOnline() ? 1 : 0);
+    $("onlineCount").textContent = "● " + total + " online";
+    $("onlineNum").textContent = list.length ? "(" + list.length + ")" : "";
+    const mk = (p, cls) => {
+      const row = el("div", "suggestion online-row"), info = el("div", "suggestion-info"), av = avatar(p);
+      av.classList.add("has-dot"); av.append(el("i", "online-dot"));
+      info.append(nameLink(p), el("small", "", "@" + p.username));
+      row.append(av, info); return row;
+    };
+    $("onlineList").replaceChildren(...(list.length ? list.slice(0, 12).map(mk) : [el("small", "", "Nobody else is online right now.")]));
+    const strip = $("onlineStrip");
+    strip.classList.toggle("hidden", !list.length);
+    strip.replaceChildren(el("span", "online-strip-label", "● Online"), ...list.slice(0, 20).map((p) => {
+      const b = el("button", "st-bubble"); b.type = "button";
+      const av = avatar(p); av.classList.add("has-dot"); av.append(el("i", "online-dot"));
+      b.append(av, el("span", "", nameOf(p).split(" ")[0])); b.onclick = () => openProfile(p); return b;
+    }));
+    // keep "online" labels on open profile / chat in sync
+    if (viewUser) { const t = document.querySelector("#userBox .online-tag"); if (t) t.classList.toggle("hidden", !isOnline(viewUser.id)); }
+    if (active && chats.get(active)?.p) $("dmHeadName").textContent = "@" + chats.get(active).p.username + (isOnline(active) ? " · ● online" : "");
+  }
+  function startPresence() {
+    presCh = db.channel("online-users", { config: { presence: { key: uid } } });
+    presCh.on("presence", { event: "sync" }, () => {
+      const m = new Map();
+      Object.values(presCh.presenceState()).forEach((arr) => arr.forEach((x) => { if (x && x.id) m.set(x.id, x); }));
+      onlineMap = m; renderOnline();
+    }).subscribe(async (status) => { if (status === "SUBSCRIBED") trackMe(); });
+  }
+  async function trackMe() {
+    if (!presCh) return;
+    try {
+      if (showMeOnline()) await presCh.track({ id: uid, username: profile.username, full_name: profile.full_name || "", avatar_url: profile.avatar_url || "" });
+      else await presCh.untrack();
+    } catch { /* offline: presence resumes on reconnect */ }
+  }
+  $("showOnline").checked = showMeOnline();
+  $("showOnline").addEventListener("change", (e) => { try { localStorage.setItem(ONLINE_KEY, e.target.checked ? "1" : "0"); } catch { /* ignore */ } trackMe(); renderOnline(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && tabActive) trackMe(); });
+  startPresence();
+
   // ---------- admin link + banned notice (needs schema_v6.sql) ----------
   db.rpc("is_admin").then(({ data }) => { if (data === true) $("adminLink").classList.remove("hidden"); }).catch(() => {});
   db.rpc("am_i_banned").then(({ data }) => {
@@ -893,7 +987,8 @@
   // Deep link from the installed app's shortcut (e.g. index.html#messages)
   function routeHash() {
     const h = location.hash.slice(1);
-    if (VIEWS.includes(h) && h !== "user") show(h);
+    if (/^post-\d+$/.test(h)) { if (openPostId !== Number(h.slice(5))) openPost(Number(h.slice(5))); }
+    else if (VIEWS.includes(h) && h !== "user" && h !== "post") show(h);
     else if (h.startsWith("@")) openProfileByName(h.slice(1));
   }
   if (location.hash) routeHash();
