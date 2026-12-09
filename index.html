@@ -169,6 +169,11 @@
 <label>&gt; new_password<input id="setPass" type="password" autocomplete="new-password" placeholder="At least 8 characters"></label>
 <button id="savePass" class="primary-button">Change password</button>
 <hr>
+<h3 class="set-h">&gt; push_notifications</h3>
+<p class="muted"><small>Get an alert for new messages, mentions and followers, even when ConnectHub is closed.</small></p>
+<button id="pushToggle" class="follow-button" type="button">🔔 Turn on push notifications</button>
+<p class="muted"><small id="pushNote"></small></p>
+<hr>
 <h3 class="set-h">&gt; blocked_users</h3>
 <div id="blockedList"><small>Loading...</small></div>
 <hr>
@@ -198,6 +203,12 @@
 <div class="st-head"><span id="stWho"></span><span><button id="stDel" class="follow-button hidden" type="button">Delete</button> <button id="stClose" class="follow-button" type="button">✕</button></span></div>
 <div id="stBody" class="st-body"></div>
 <div class="st-nav"><button id="stPrev" type="button">‹</button><button id="stNext" type="button">›</button></div>
+</div></div>
+
+<div id="listModal" class="welcome hidden"><div class="welcome-box list-box">
+<h2 id="listTitle">&gt; people</h2>
+<div id="listBody" class="list-body"></div>
+<div class="report-actions"><button id="listClose" class="primary-button" type="button">Close</button></div>
 </div></div>
 
 <div id="reportModal" class="welcome hidden"><div class="welcome-box report-box">

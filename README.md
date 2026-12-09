@@ -40,3 +40,15 @@ ConnectHub runs in one tab or window at a time (browser tab or installed app). O
 2. Supabase -> Authentication -> Providers -> Google: enable it and paste the Client ID and Client Secret.
 3. Supabase -> Authentication -> URL Configuration: add `https://YOUR-SITE/login` and `/login.html` (plus `http://localhost:5500/login.html` for local testing) to Redirect URLs.
 New Google users get a profile through the existing sign-up trigger (username from the email name, full name from Google). No SQL changes needed.
+
+## Feature pack (v8): follow lists, edit posts/comments, push notifications
+Run `supabase/schema_v8.sql` once (after v7).
+
+- **Followers / following lists**: tap the counts on any profile to see the people, follow or unfollow them, or open their profile.
+- **Edit posts and comments**: "Edit" on your own posts and "edit" on your own comments. Edited ones show "edited". Only the text can change (a database trigger locks media, author and dates).
+- **Push notifications** (new messages, @mentions, new followers), delivered even when the app is closed:
+  1. Generate keys once on your computer: `npx web-push generate-vapid-keys`.
+  2. Put the **public** key in `js/config.js` as `VAPID_PUBLIC_KEY`. Never put the private key in the repo.
+  3. In Vercel -> Settings -> Environment Variables add: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (Supabase -> Project Settings -> API, the secret key), `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (e.g. `mailto:you@example.com`) and `PUSH_SECRET` (any long random string). Redeploy.
+  4. In the SQL Editor run the commented `insert into public.push_config ...` block at the bottom of `schema_v8.sql`, with the same `PUSH_SECRET` value.
+  5. Each user turns it on in Settings -> push_notifications. On iPhone the app must be installed to the Home Screen first.

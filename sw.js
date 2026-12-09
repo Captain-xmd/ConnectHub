@@ -3,7 +3,7 @@
 // - App shell (HTML/CSS/JS/icons) is cached so the app opens instantly and works offline.
 // - Supabase calls and other cross-origin requests are NEVER cached (live data, auth, private files).
 // Bump VERSION whenever you want every user to pick up new files immediately.
-const VERSION = "v7";
+const VERSION = "v8";
 const CACHE = "connecthub-" + VERSION;
 const SHELL = [
   "./", "index.html", "login.html", "reset.html", "terms.html", "privacy.html", "offline.html",
@@ -56,4 +56,30 @@ self.addEventListener("fetch", (e) => {
       return cached || fresh;
     })
   );
+});
+
+// ---------- push notifications ----------
+// The server (api/push.js) sends {title, body, url, tag}. We always show it: iPhones require every push
+// to produce a visible notification, and the tag replaces older ones from the same sender.
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : "" }; }
+  e.waitUntil(self.registration.showNotification(d.title || "ConnectHub", {
+    body: d.body || "",
+    icon: "icons/icon-192.png",
+    badge: "icons/icon-192.png",
+    tag: d.tag || undefined,
+    renotify: !!d.tag,
+    data: { url: d.url || "index.html" },
+  }));
+});
+
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const target = new URL((e.notification.data && e.notification.data.url) || "index.html", self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+    const open = list.find((c) => c.url.startsWith(self.registration.scope));
+    if (open) return (open.navigate ? open.navigate(target).then((c) => (c || open).focus()).catch(() => open.focus()) : open.focus());
+    return self.clients.openWindow(target);
+  }));
 });

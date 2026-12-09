@@ -16,6 +16,15 @@
   const avatar = (p, extra) => { const a = el("div", "avatar " + COLORS[(nameOf(p).charCodeAt(0) || 0) % 4] + (extra || "")); setAv(a, p); return a; };
   const friendly = (e) => (/row-level security/i.test((e && e.message) || "") ? "Your account is restricted, or this person has blocked you." : (e && e.message) || "Something went wrong.");
   const nameLink = (p) => { const b = el("button", "name-link", nameOf(p)); b.type = "button"; b.onclick = () => openProfile(p); return b; };
+  function statsRow(p, np, fr, fg) {
+    const stats = el("div", "profile-stats");
+    [[np, "posts", null], [fr, "followers", "followers"], [fg, "following", "following"]].forEach(([n, l, kind]) => {
+      const d = el(kind ? "button" : "div", kind ? "stat-btn" : "");
+      if (kind) { d.type = "button"; d.onclick = () => openFollowList(p, kind); d.setAttribute("aria-label", "Show " + l); }
+      d.append(el("strong", "", String(n)), el("span", "", l)); stats.append(d);
+    });
+    return stats;
+  }
   const ago = (d) => { const s = (Date.now() - new Date(d)) / 1000; return s < 60 ? "just now" : s < 3600 ? Math.floor(s / 60) + " min ago" : s < 86400 ? Math.floor(s / 3600) + " h ago" : Math.floor(s / 86400) + " d ago"; };
 
   const TIKTOK = /https?:\/\/(?:www\.)?tiktok\.com\/@[\w.\-]+\/video\/(\d{8,25})/i;
@@ -50,7 +59,7 @@
     return wrap;
   }
 
-  const POST_SEL = "id,content,created_at,user_id,media_url,media_type,profiles!posts_user_id_fkey(username,full_name,avatar_url),likes(user_id),comments(id,user_id,content,created_at,profiles!comments_user_id_fkey(username,full_name))";
+  const POST_SEL = "*,profiles!posts_user_id_fkey(username,full_name,avatar_url),likes(user_id),comments(*,profiles!comments_user_id_fkey(username,full_name))";
   const posts = $("postsContainer");
   if (!cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) { posts.replaceChildren(el("p", "empty-state", "Add your Supabase keys to js/config.js to start.")); return; }
   const db = supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
@@ -89,6 +98,7 @@
     e.preventDefault();
     // Revoke on the server if we can, but ALWAYS wipe the local session: if the network call fails,
     // supabase-js keeps the session and login.html would sign you straight back in.
+    try { const reg = await navigator.serviceWorker?.getRegistration(), sub = reg && await reg.pushManager.getSubscription(); if (sub) await db.rpc("remove_push_subscription", { p_endpoint: sub.endpoint }); } catch { /* push not set up */ }
     try { await db.auth.signOut(); } catch { /* offline or already expired */ }
     try { await db.auth.signOut({ scope: "local" }); } catch { /* ignore */ }
     try { Object.keys(localStorage).filter((k) => /^sb-.*-auth-token/.test(k)).forEach((k) => localStorage.removeItem(k)); } catch { /* storage blocked */ }
@@ -142,9 +152,13 @@
     art.dataset.id = p.id; art.dataset.uid = p.user_id; art.dataset.uname = p.profiles?.username || "";
     const head = el("div", "post-header"), who = el("div", "post-author");
     const an = el("button", "name-link", nameOf(p.profiles)); an.type = "button"; an.dataset.act = "user"; an.dataset.uid = p.user_id;
-    who.append(an, el("span", "", "@" + (p.profiles?.username || "?") + " · " + ago(p.created_at)));
+    who.append(an, el("span", "", "@" + (p.profiles?.username || "?") + " · " + ago(p.created_at) + (p.edited_at ? " · edited" : "")));
+    art.dataset.raw = p.content || "";
     head.append(avatar(p.profiles), who);
-    if (mine) { const d = el("button", "more-button", "Delete"); d.dataset.act = "delete"; head.append(d); }
+    if (mine) {
+      const ed = el("button", "more-button small", "✎ Edit"); ed.dataset.act = "edit"; ed.type = "button";
+      const d = el("button", "more-button", "Delete"); d.dataset.act = "delete"; head.append(ed, d);
+    }
     else {
       const r = el("button", "more-button small", "⚑ Report"); r.dataset.act = "report"; r.type = "button";
       const bl = el("button", "more-button small", "⛔ Block"); bl.dataset.act = "block"; bl.type = "button";
@@ -182,6 +196,9 @@
       const cn = el("button", "name-link", nameOf(c.profiles)); cn.type = "button"; cn.dataset.act = "user"; cn.dataset.uid = c.user_id || "";
       const cs = el("span"); richText(cs, c.content);
       row.append(cn, document.createTextNode(": "), cs);
+      row.dataset.raw = c.content;
+      if (c.edited_at) row.append(el("small", "muted", " (edited)"));
+      if (c.user_id === uid) { const ec = el("button", "mini-link", "edit"); ec.type = "button"; ec.dataset.act = "editc"; ec.dataset.cid = c.id; row.append(ec); }
       if (c.user_id && c.user_id !== uid) { const r = el("button", "mini-link", "report"); r.type = "button"; r.dataset.act = "reportc"; r.dataset.cid = c.id; r.dataset.uid = c.user_id; row.append(r); }
       art.append(row);
     });
@@ -219,6 +236,8 @@
       return;
     }
     if (act === "tag") { searchByTag(b.dataset.tag); return; }
+    if (act === "edit") { startEditPost(art, id); return; }
+    if (act === "editc") { startEditComment(b.closest(".comment-row") || b.parentElement, Number(b.dataset.cid)); return; }
     if (act === "mention") { openProfileByName(b.dataset.user); return; }
     if (act === "user") { if (b.dataset.uid) openProfile(b.dataset.uid); return; }
     if (act === "like") {
@@ -282,14 +301,14 @@
   paintMe();
   const VIEWS = ["home", "explore", "notifications", "messages", "profile", "user", "settings"];
   function show(v) {
-    if (v !== "user" && location.hash.startsWith("#@")) history.replaceState(null, "", location.pathname + location.search);
+    if (v !== "user" && location.hash) history.replaceState(null, "", location.pathname + location.search);
     VIEWS.forEach((x) => $("view-" + x).classList.toggle("hidden", x !== v));
     document.querySelectorAll(".nav-link[data-view]").forEach((a) => a.classList.toggle("active", a.dataset.view === v));
     if (v === "messages") loadMessages();
     if (v === "explore") loadExplore();
     if (v === "notifications") loadNotifications();
     if (v === "profile") loadProfileView();
-    if (v === "settings") { $("setName").value = profile.full_name || ""; $("setBio").value = profile.bio || ""; renderBlockedList(); }
+    if (v === "settings") { $("setName").value = profile.full_name || ""; $("setBio").value = profile.bio || ""; renderBlockedList(); refreshPushUI(); }
   }
   document.querySelectorAll(".nav-link[data-view]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); show(a.dataset.view); }));
   document.querySelectorAll(".nav-link[data-soon]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); showToast("Coming soon."); }));
@@ -298,8 +317,7 @@
     const count = async (t, col) => (await db.from(t).select("*", { count: "exact", head: true }).eq(col, uid)).count || 0;
     const [np, fr, fg] = await Promise.all([count("posts", "user_id"), count("follows", "following_id"), count("follows", "follower_id")]);
     const p = (await db.from("profiles").select("*").eq("id", uid).maybeSingle()).data || profile;
-    const stats = el("div", "profile-stats");
-    [[np, "posts"], [fr, "followers"], [fg, "following"]].forEach(([n, l]) => { const d = el("div"); d.append(el("strong", "", String(n)), el("span", "", l)); stats.append(d); });
+    const stats = statsRow(p, np, fr, fg);
     $("profileBox").replaceChildren(avatar(p, " large"), el("h2", "", nameOf(p)), el("p", "muted", "@" + p.username),
       el("p", "bio", p.bio || "No bio yet. Add one in Settings."), stats,
       el("small", "", "Joined " + new Date(p.created_at || Date.now()).toLocaleDateString()));
@@ -698,6 +716,114 @@
     }));
   }
 
+  // ---------- edit posts & comments (needs schema_v8.sql) ----------
+  function startEditPost(art, id) {
+    const body = art.querySelector(".post-body");
+    if (!body || art.querySelector(".post-edit")) return;
+    const box = el("div", "post-edit"), ta = el("textarea"), row = el("div", "report-actions");
+    ta.value = art.dataset.raw || ""; ta.maxLength = 2000; ta.rows = 4; ta.setAttribute("aria-label", "Edit post");
+    const save = el("button", "primary-button", "Save"), cancel = el("button", "follow-button", "Cancel"); save.type = cancel.type = "button";
+    cancel.onclick = () => box.replaceWith(body);
+    save.onclick = async () => {
+      const content = ta.value.trim();
+      if (!content) return showToast("A post cannot be empty.");
+      if (content === (art.dataset.raw || "")) return box.replaceWith(body);
+      save.disabled = true;
+      const { data, error } = await db.from("posts").update({ content, edited_at: new Date().toISOString() }).eq("id", id).eq("user_id", uid).select("id");
+      if (error) { save.disabled = false; return showToast("Could not edit: " + friendly(error)); }
+      if (!data || !data.length) { save.disabled = false; return showToast("Could not edit. Run supabase/schema_v8.sql first."); }
+      showToast("Post updated."); loadPosts(); loadTrends();
+    };
+    row.append(cancel, save); box.append(ta, row); body.replaceWith(box); ta.focus();
+  }
+  function startEditComment(row, cid) {
+    if (!row || row.querySelector(".comment-edit")) return;
+    const old = row.dataset.raw || "", kids = [...row.childNodes];
+    const box = el("div", "comment-edit"), inp = el("input"); inp.value = old; inp.maxLength = 500; inp.setAttribute("aria-label", "Edit comment");
+    const save = el("button", "follow-button", "Save"), cancel = el("button", "follow-button", "Cancel"); save.type = cancel.type = "button";
+    const close = () => row.replaceChildren(...kids);
+    const done = async () => {
+      const content = inp.value.trim();
+      if (!content) return showToast("A comment cannot be empty.");
+      if (content === old) return close();
+      save.disabled = true;
+      const { data, error } = await db.from("comments").update({ content, edited_at: new Date().toISOString() }).eq("id", cid).eq("user_id", uid).select("id");
+      if (error) { save.disabled = false; return showToast("Could not edit: " + friendly(error)); }
+      if (!data || !data.length) { save.disabled = false; return showToast("Could not edit. Run supabase/schema_v8.sql first."); }
+      showToast("Comment updated."); loadPosts();
+    };
+    save.onclick = done; cancel.onclick = close;
+    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") done(); if (e.key === "Escape") close(); });
+    box.append(inp, save, cancel); row.replaceChildren(box); inp.focus();
+  }
+
+  // ---------- followers / following lists ----------
+  async function openFollowList(p, kind) {
+    const col = kind === "followers" ? "following_id" : "follower_id", other = kind === "followers" ? "follower_id" : "following_id";
+    $("listTitle").textContent = "> " + kind + " · @" + p.username;
+    $("listBody").replaceChildren(el("small", "", "Loading..."));
+    $("listModal").classList.remove("hidden");
+    const { data, error } = await db.from("follows").select("created_at,profiles!follows_" + other + "_fkey(id,username,full_name,avatar_url,bio)").eq(col, p.id).order("created_at", { ascending: false }).limit(200);
+    if (error) return $("listBody").replaceChildren(el("small", "", "Could not load: " + error.message));
+    const rows = (data || []).map((r) => r.profiles).filter((x) => x && !blocked.has(x.id));
+    if (!rows.length) return $("listBody").replaceChildren(el("small", "", kind === "followers" ? "No followers yet." : "Not following anyone yet."));
+    $("listBody").replaceChildren(...rows.map((x) => {
+      const row = el("div", "suggestion"), info = el("div", "suggestion-info");
+      info.append(nameLink(x), el("small", "", "@" + x.username));
+      row.append(avatar(x), info);
+      if (x.id !== uid) {
+        const f = el("button", "follow-button" + (following.has(x.id) ? " following" : ""), following.has(x.id) ? "Following" : "Follow"); f.type = "button";
+        f.onclick = async () => {
+          const on = !following.has(x.id);
+          const { error: er } = on ? await db.from("follows").insert({ follower_id: uid, following_id: x.id }) : await db.from("follows").delete().match({ follower_id: uid, following_id: x.id });
+          if (er) return showToast(er.message);
+          on ? following.add(x.id) : following.delete(x.id);
+          f.textContent = on ? "Following" : "Follow"; f.classList.toggle("following", on); loadSuggestions();
+        };
+        row.append(f);
+      }
+      return row;
+    }));
+  }
+  const closeList = () => $("listModal").classList.add("hidden");
+  $("listClose").onclick = closeList;
+  $("listModal").addEventListener("click", (e) => { if (e.target === $("listModal")) closeList(); });
+  $("listBody").addEventListener("click", (e) => { if (e.target.closest(".name-link")) closeList(); });
+
+  // ---------- push notifications (needs schema_v8.sql, api/push.js and VAPID_PUBLIC_KEY in js/config.js) ----------
+  const pushOK = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  const keyBytes = (b64) => { const raw = atob((b64 + "=".repeat((4 - b64.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(raw, (c) => c.charCodeAt(0)); };
+  const getSub = async () => { const reg = await navigator.serviceWorker.getRegistration(); return reg ? reg.pushManager.getSubscription() : null; };
+  const saveSub = (sub) => { const j = sub.toJSON(); return db.rpc("save_push_subscription", { p_endpoint: sub.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth }); };
+  async function refreshPushUI() {
+    const btn = $("pushToggle"), note = $("pushNote");
+    if (!pushOK) { btn.disabled = true; btn.textContent = "🔔 Push unavailable"; note.textContent = "This browser can't do push. On iPhone, install the app first: Share, then Add to Home Screen."; return; }
+    if (!cfg.VAPID_PUBLIC_KEY) { btn.disabled = true; btn.textContent = "🔔 Push not set up"; note.textContent = "The site owner still needs to add VAPID_PUBLIC_KEY to js/config.js."; return; }
+    if (Notification.permission === "denied") { btn.disabled = true; btn.textContent = "🔔 Push blocked"; note.textContent = "You blocked notifications for this site. Allow them in your browser's site settings, then reload."; return; }
+    btn.disabled = false; note.textContent = "";
+    btn.textContent = (await getSub()) ? "🔕 Turn off push notifications" : "🔔 Turn on push notifications";
+  }
+  $("pushToggle").addEventListener("click", async () => {
+    const btn = $("pushToggle"); btn.disabled = true;
+    try {
+      const existing = await getSub();
+      if (existing) {
+        await db.rpc("remove_push_subscription", { p_endpoint: existing.endpoint }); await existing.unsubscribe();
+        showToast("Push notifications turned off.");
+      } else {
+        if ((await Notification.requestPermission()) !== "granted") { showToast("Notifications were not allowed."); return; }
+        const reg = await navigator.serviceWorker.ready;
+        const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(cfg.VAPID_PUBLIC_KEY) });
+        const { error } = await saveSub(sub);
+        if (error) { await sub.unsubscribe(); throw error; }
+        showToast("Push notifications are on 🔔");
+      }
+    } catch (e) { showToast("Push failed: " + ((e && e.message) || "try again")); }
+    finally { btn.disabled = false; refreshPushUI(); }
+  });
+  // Keep this device registered to whoever is signed in (e.g. after switching accounts on a shared browser).
+  (async () => { try { if (pushOK && cfg.VAPID_PUBLIC_KEY && Notification.permission === "granted") { const sub = await getSub(); if (sub) await saveSub(sub); } } catch { /* ignore */ } })();
+
   // ---------- public profile pages ----------
   let viewUser = null;
   async function openProfileByName(name) {
@@ -725,8 +851,7 @@
     const count = async (t, col) => (await db.from(t).select("*", { count: "exact", head: true }).eq(col, p.id)).count || 0;
     const [np, fr, fg] = await Promise.all([count("posts", "user_id"), count("follows", "following_id"), count("follows", "follower_id")]);
     if (!viewUser || viewUser.id !== p.id) return;
-    const stats = el("div", "profile-stats");
-    [[np, "posts"], [fr, "followers"], [fg, "following"]].forEach(([n, l]) => { const d = el("div"); d.append(el("strong", "", String(n)), el("span", "", l)); stats.append(d); });
+    const stats = statsRow(p, np, fr, fg);
     const actions = el("div", "user-actions"), btn = (t, fn) => { const b = el("button", "follow-button", t); b.type = "button"; b.onclick = fn; return b; };
     if (blocked.has(p.id)) {
       actions.append(btn("Unblock", async () => { await unblockUser(p.id); renderUserProfile(); loadUserPosts(); }));
@@ -766,7 +891,11 @@
   await Promise.all([loadFollowing(), loadBlocks()]);
   loadSuggestions(); loadPosts(); loadTrends(); updateMsgBadge();
   // Deep link from the installed app's shortcut (e.g. index.html#messages)
-  const startView = location.hash.slice(1);
-  if (VIEWS.includes(startView) && startView !== "home" && startView !== "user") show(startView);
-  else if (startView.startsWith("@")) openProfileByName(startView.slice(1));
+  function routeHash() {
+    const h = location.hash.slice(1);
+    if (VIEWS.includes(h) && h !== "user") show(h);
+    else if (h.startsWith("@")) openProfileByName(h.slice(1));
+  }
+  if (location.hash) routeHash();
+  addEventListener("hashchange", routeHash);   // e.g. tapping a push notification while the app is already open
 })();

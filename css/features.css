@@ -118,3 +118,14 @@
 .google-note{margin:8px 0 0;font-size:12px}
 .or-divider{display:flex;align-items:center;gap:10px;margin:16px 0;color:var(--muted);font-size:12px}
 .or-divider::before,.or-divider::after{content:"";flex:1;border-top:1px solid var(--border)}
+
+/* ---------- edit posts/comments, follow lists, push ---------- */
+.stat-btn{display:flex;flex-direction:column;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer}
+.stat-btn:hover span,.stat-btn:focus-visible span{color:#00ff9c;text-decoration:underline}
+.post-edit textarea{width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;resize:vertical}
+.post-edit .report-actions{margin-top:8px}
+.comment-edit{display:flex;gap:6px;align-items:center;flex-wrap:wrap;width:100%}
+.comment-edit input{flex:1;min-width:140px;padding:6px 8px;border:1px solid var(--border);border-radius:8px}
+.list-box{width:min(440px,100%);text-align:left}
+.list-body{max-height:55vh;overflow:auto;margin:10px 0}
+.list-body .suggestion{padding:8px 0}
